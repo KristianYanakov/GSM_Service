@@ -130,6 +130,7 @@ REST_FRAMEWORK = {
     },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 12,
+    "NUM_PROXIES": env.int("DJANGO_NUM_PROXIES", default=0)
 }
 # it's using Django's default local-memory cache, which means restarting the dev server clears the throttle history
 
