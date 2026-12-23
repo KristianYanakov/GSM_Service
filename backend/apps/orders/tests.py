@@ -1,11 +1,20 @@
+from datetime import timedelta
+from decimal import Decimal
+from io import StringIO
+
 from unittest.mock import patch
 
 from django.core.cache import cache
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
-from apps.orders.views import OrderCreateThrottle
+from django.core.management import call_command
+from django.utils import timezone
 
+from apps.orders.views import OrderCreateThrottle
+from apps.catalog.models import Category, Product
+from apps.orders.models import Order, OrderItem
+from apps.orders.serializers import MAX_ITEMS_PER_ORDER, MAX_QUANTITY_PER_ITEM
 
 class OrderCreateThrottleTests(APITestCase):
     def setUp(self):
@@ -30,3 +39,85 @@ class OrderCreateThrottleTests(APITestCase):
             ]
 
         self.assertEqual(codes, [400, 400, 400, 429, 429])
+
+class OrderInventoryProtectionTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.category = Category.objects.create(name="Phones", slug="phones")
+        self.product = Product.objects.create(
+            category=self.category,
+            product_type="phone",
+            name="Test Phone",
+            slug="test-phone",
+            price=Decimal("500.00"),
+            stock_quantity=50,
+            is_active=True
+        )
+        self.url=reverse("order-create")
+        self.base_payload = {
+            "full_name": "Ivan Petrov",
+            "phone": "0881234567",
+            "econt_office": "Sofia - Mladost 4",
+            "website": "",
+        }
+
+    def test_rejects_quantity_above_max(self):
+        payload = {
+            **self.base_payload,
+            "items": [{"product_id": self.product.id, "quantity": MAX_QUANTITY_PER_ITEM + 1}],
+        }
+        res = self.client.post(self.url, payload, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 50)
+
+    def test_rejects_duplicate_product_ids(self):
+        payload = {
+            **self.base_payload,
+            "items": [
+                {"product_id": self.product.id, "quantity": 5},
+                {"product_id": self.product.id, "quantity": 5},
+            ],
+        }
+        res = self.client.post(self.url, payload, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 50)
+
+    def test_rejects_too_many_distinct_items(self):
+        items = [{"product_id": i + 1, "quantity": 1} for i in range(MAX_ITEMS_PER_ORDER + 1)]
+        payload = {**self.base_payload, "items": items}
+        res = self.client.post(self.url, payload, format="json")
+        self.assertEqual(res.status_code, 400)
+
+    def test_cancel_stale_orders_restores_stock_and_skips_recent_or_confirmed(self):
+        # 1. Stale pending order (72h old) -> SHOULD be cancelled & stock restored
+        stale = Order.objects.create(full_name="Old Pending", phone="0881111111", status="pending")
+        OrderItem.objects.create(order=stale, product=self.product, quantity=3)
+        Order.objects.filter(pk=stale.pk).update(created_at=timezone.now() - timedelta(hours=72))
+
+        # 2. Recent pending order (1h old) -> should NOT be cancelled
+        recent = Order.objects.create(full_name="New Pending", phone="0882222222", status="pending")
+        OrderItem.objects.create(order=recent, product=self.product, quantity=2)
+
+        # 3. Old confirmed order (72h old) -> should NOT be cancelled
+        confirmed = Order.objects.create(full_name="Old Confirmed", phone="0883333333", status="confirmed")
+        OrderItem.objects.create(order=confirmed, product=self.product, quantity=4)
+        Order.objects.filter(pk=confirmed.pk).update(created_at=timezone.now() - timedelta(hours=72))
+
+        # Stock should currently be 50 - 3 - 2 - 4 = 41
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 41)
+
+        out = StringIO()
+        call_command("cancel_stale_orders", "--hours", "48", stdout=out)
+
+        stale.refresh_from_db()
+        recent.refresh_from_db()
+        confirmed.refresh_from_db()
+        self.product.refresh_from_db()
+
+        self.assertEqual(stale.status, "cancelled")
+        self.assertEqual(recent.status, "pending")
+        self.assertEqual(confirmed.status, "confirmed")
+        self.assertEqual(self.product.stock_quantity, 44)  # 41 + 3 restored

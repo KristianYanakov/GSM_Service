@@ -5,10 +5,13 @@ from .models import Order, OrderItem
 from apps.catalog.models import Product
 
 
+MAX_QUANTITY_PER_ITEM = 10
+MAX_ITEMS_PER_ORDER = 20
+
 class OrderItemWriteSerializer(serializers.Serializer):
     """Used when a customer submits a new order — just product id + quantity."""
-    product_id = serializers.IntegerField()
-    quantity = serializers.IntegerField(min_value=1)
+    product_id = serializers.IntegerField(min_value=1)
+    quantity = serializers.IntegerField(min_value=1, max_value=MAX_QUANTITY_PER_ITEM)
 
 
 class OrderItemReadSerializer(serializers.ModelSerializer):
@@ -49,6 +52,11 @@ class OrderCreateSerializer(serializers.ModelSerializer):
     def validate_items(self, items):
         if not items:
             raise serializers.ValidationError("Order must contain at least one item.")
+        if len(items) > MAX_ITEMS_PER_ORDER:
+            raise serializers.ValidationError(f"An order cannot contain more than {MAX_ITEMS_PER_ORDER} distinct items.")
+        product_ids = [item['product_id'] for item in items]
+        if len(product_ids) != len(set(product_ids)):
+            raise serializers.ValidationError("Duplicate products in the same order are not allowed. Combine their quantities instead.")
         return items
 
     def create(self, validated_data):
