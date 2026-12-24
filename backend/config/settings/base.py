@@ -9,6 +9,7 @@ environ.Env.read_env(BASE_DIR / ".env")
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = False
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=[])
+ADMIN_URL = env("DJANGO_ADMIN_URL", default="admin/").strip("/") + "/"
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -17,6 +18,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'axes',
 
     'rest_framework',
     'corsheaders',
@@ -37,6 +39,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'axes.middleware.AxesMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -93,6 +96,10 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+AUTHENTICATION_BACKENDS = [
+    'axes.backends.AxesStandaloneBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
 
 # Internationalization
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
@@ -134,3 +141,12 @@ REST_FRAMEWORK = {
 
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+# --- Brute-force protection for Django Admin (django-axes) ---
+AXES_FAILURE_LIMIT = 5          #lock out after 5 wrong passwords
+AXES_COOLOFF_TIME = 1           #lock out for 1 hour
+AXES_RESET_ON_SUCCESS = True    # clear failure counter after a valid login
+AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
+# Tie Axes' proxy trust to the same DDRF_NUM_PROXIES setting from S1
+# so attackers can't bypass login by spoofing X-Forwarded-For!
+AXES_IPWARE_PROXY_COUNT = env.int("DRF_NUM_PROXIES", default=0)
