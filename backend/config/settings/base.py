@@ -131,7 +131,8 @@ MAILERS = {
 REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_CLASSES": [],  # only applied where explicitly set, not globally
     "DEFAULT_THROTTLE_RATES": {
-        "order_create": "100/hour", # TODO: loosen during development change to 3 when in prod
+        "order_create": "100/hour",
+        "order_detail": "15/hour",
     },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 12,

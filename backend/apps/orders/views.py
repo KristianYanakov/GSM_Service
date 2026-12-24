@@ -14,9 +14,13 @@ class OrderCreateView(generics.CreateAPIView):
     serializer_class = OrderCreateSerializer
     throttle_classes = [OrderCreateThrottle]
 
+class OrderDetailThrottle(AnonRateThrottle):
+    scope = "order_detail"
 
 class OrderDetailView(generics.RetrieveAPIView):
     queryset = Order.objects.all()
     serializer_class = OrderReadSerializer
     lookup_field = "order_number"
     lookup_url_kwarg = "order_number"
+    throttle_classes = [OrderDetailThrottle]
+

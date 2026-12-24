@@ -23,12 +23,10 @@ export interface OrderItemRead {
 
 export interface OrderRead {
   order_number: string;
-  full_name: string;
-  phone: string;
-  email?: string;
-  econt_office?: string;
-  shipping_address?: string;
-  notes?: string;
+  customer_name: string;
+  phone_masked: string;
+  delivery_summary: string;
+  econt_tracking_number?: string;
   status: "pending" | "confirmed" | "shipped" | "delivered" | "paid" | "cancelled";
   total_price: string;
   created_at?: string;

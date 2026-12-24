@@ -65,12 +65,9 @@ export function OrderView({
           total: parseFloat(data.total_price) || prev?.total || 0,
           placedAt: data.created_at || prev?.placedAt || new Date().toISOString(),
           customer: {
-            name: data.full_name,
-            phone: data.phone,
-            email: data.email || prev?.customer.email,
-            econtOffice: data.econt_office || prev?.customer.econtOffice,
-            address: data.shipping_address || prev?.customer.address,
-            notes: data.notes || prev?.customer.notes,
+            name: data.customer_name,
+            phone: data.phone_masked,
+            econtOffice: data.delivery_summary,
           },
           items: data.items.map((item, idx) => {
             const matchedPrev = prev?.items.find((p) => p.product.name === item.product_name)
@@ -152,9 +149,9 @@ export function OrderView({
   }
 
   const delivery = order.customer.econtOffice
-    ? `Econt office · ${order.customer.econtOffice}`
+    ? order.customer.econtOffice
     : order.customer.address
-      ? `Econt to address · ${order.customer.address}`
+      ? `Econt delivery to address `
       : 'Econt delivery'
 
   return (

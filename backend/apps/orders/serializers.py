@@ -8,6 +8,24 @@ from apps.catalog.models import Product
 MAX_QUANTITY_PER_ITEM = 10
 MAX_ITEMS_PER_ORDER = 20
 
+def mask_name(full_name: str) -> str:
+    """Ivan Petrov -> Ivan P"""
+
+    parts = full_name.strip().split()
+    if not parts:
+        return ("")
+    if len(parts) == 1:
+        return parts[0]
+    return f"{parts[0]} {parts[-1][0]}."
+
+def mask_phone(phone: str) -> str:
+    """0888 123 4567 -> •••••••567 keep the last 3 digits"""
+    digits = re.sub(r"\D", "", phone)
+    if len(digits) <= 3:
+        return "•••"
+    return "•" * (len(digits) - 3) + digits[-3:]
+
+
 class OrderItemWriteSerializer(serializers.Serializer):
     """Used when a customer submits a new order — just product id + quantity."""
     product_id = serializers.IntegerField(min_value=1)
@@ -101,11 +119,33 @@ class OrderCreateSerializer(serializers.ModelSerializer):
 
 class OrderReadSerializer(serializers.ModelSerializer):
     items = OrderItemReadSerializer(many=True, read_only=True)
+    customer_name = serializers.SerializerMethodField()
+    phone_masked = serializers.SerializerMethodField()
+    delivery_summary = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
         fields = [
-            "order_number", "full_name", "phone", "email",
-            "econt_office", "shipping_address", "econt_tracking_number",
-            "status", "total_price", "notes", "items", "created_at",
+            "order_number",
+            "customer_name",
+            "phone_masked",
+            "delivery_summary",
+            "econt_tracking_number",
+            "status",
+            "total_price",
+            "items",
+            "created_at",
         ]
+
+    def get_customer_name(self, obj):
+        return mask_name(obj.full_name)
+
+    def get_phone_masked(self, obj):
+        return mask_phone(obj.phone)
+
+    def get_delivery_summary(self, obj):
+        if obj.econt_office:
+            return f"Econt Office: {obj.econt_office}"
+        if obj.shipping_address:
+            return "Econt Delivery to Address"
+        return "Econt Delivery"

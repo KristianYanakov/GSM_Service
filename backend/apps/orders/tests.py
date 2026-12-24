@@ -121,3 +121,25 @@ class OrderInventoryProtectionTests(APITestCase):
         self.assertEqual(recent.status, "pending")
         self.assertEqual(confirmed.status, "confirmed")
         self.assertEqual(self.product.stock_quantity, 44)  # 41 + 3 restored
+
+    def test_order_detail_masks_and_omits_pii(self):
+        order = Order.objects.create(
+            full_name="Ivan Petrov",
+            phone="088 123 4567",
+            email="ivan@example.com",
+            shipping_address="ul. Vitosha 100, ap. 5",
+            notes="Gate code 1234",
+        )
+        OrderItem.objects.create(order=order, product=self.product, quantity=1)
+
+        url = reverse("order-detail", kwargs={"order_number": order.order_number})
+        res = self.client.get(url)
+
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertEqual(data["customer_name"], 'Ivan P.')
+        self.assertEqual(data["phone_masked"], "•••••••567")
+        self.assertEqual(data["delivery_summary"], "Econt Delivery to Address")
+        # Sensitive fields should not be present in the response
+        for forbidden in ("full_name", "phone", "email", "shipping_address", "notes"):
+            self.assertNotIn(forbidden, data)
