@@ -41,7 +41,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" data-scroll-behavior="smooth" className={`${inter.variable} bg-background`}>
-      <body className="flex min-h-dvh flex-col antialiased">
+      <body suppressHydrationWarning className="flex min-h-dvh flex-col antialiased">
         <CartProvider>
           <a
             href="#main"
