@@ -18,7 +18,6 @@ export const metadata: Metadata = {
   },
   description:
     'Shop phones and accessories online with Econt delivery and pay on delivery, or visit our Sofia store for fast phone repairs with warranty.',
-  generator: 'v0.app',
   icons: {
     icon: [
       { url: '/icon-light-32x32.png', media: '(prefers-color-scheme: light)' },
