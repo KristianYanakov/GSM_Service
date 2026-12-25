@@ -4,6 +4,7 @@ from rest_framework import serializers
 from .models import Order, OrderItem
 from apps.catalog.models import Product
 
+import phonenumbers
 
 MAX_QUANTITY_PER_ITEM = 10
 MAX_ITEMS_PER_ORDER = 20
@@ -43,9 +44,13 @@ class OrderItemReadSerializer(serializers.ModelSerializer):
 class OrderCreateSerializer(serializers.ModelSerializer):
     items = OrderItemWriteSerializer(many=True, write_only=True)
 
+    full_name = serializers.CharField(min_length=3, max_length=150)
+    econt_office = serializers.CharField(required=False, allow_blank=True, max_length=200)
+    shipping_address = serializers.CharField(required=False, allow_blank=True, max_length=500)
+    notes = serializers.CharField(required=False, allow_blank=True, max_length=1000)
+
     # Honeypot field — real users never see or fill this in.
-    # Named to look tempting to a bot filling forms generically.
-    website = serializers.CharField(required=False, allow_blank=True, write_only=True)
+    website = serializers.CharField(required=False, allow_blank=True, max_length=200,write_only=True)
 
     class Meta:
         model = Order
@@ -63,9 +68,16 @@ class OrderCreateSerializer(serializers.ModelSerializer):
         return value
 
     def validate_phone(self, value):
-        if not re.match(r'^[0-9+\s\-]{6,20}$', value):
-            raise serializers.ValidationError("Enter a valid phone number.")
-        return value
+        try:
+            parsed = phonenumbers.parse(value, "BG")
+        except phonenumbers.NumberParseException:
+            raise serializers.ValidationError("Enter a valid Bulgarian phone number.")
+
+        if not phonenumbers.is_valid_number(parsed):
+            raise serializers.ValidationError("Enter a valid Bulgarian phone number.")
+
+        # Normalize to E.164 (e.g. "088 123 4567" -> "+359881234567")
+        return phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.E164)
 
     def validate_items(self, items):
         if not items:
@@ -76,6 +88,13 @@ class OrderCreateSerializer(serializers.ModelSerializer):
         if len(product_ids) != len(set(product_ids)):
             raise serializers.ValidationError("Duplicate products in the same order are not allowed. Combine their quantities instead.")
         return items
+
+    def validate(self, attrs):
+        econt_office = attrs.get("econt_office", "").strip()
+        shipping_address = attrs.get("shipping_address", "").strip()
+        if not econt_office and not shipping_address:
+            raise serializers.ValidationError({"econt_office": "Provide either an Econt office or a shipping address."})
+        return attrs
 
     def create(self, validated_data):
         validated_data.pop("website", None)  # Remove honeypot field

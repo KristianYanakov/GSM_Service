@@ -1,5 +1,8 @@
 from django.db import models
 from apps.core.models import TimeStampedModel
+from django.core.validators import MinValueValidator
+
+from decimal import Decimal
 
 # Create your models here.
 
@@ -24,7 +27,7 @@ class Product(TimeStampedModel):
     name = models.CharField(max_length=200)
     slug = models.SlugField(unique=True)
     description = models.TextField(blank=True)
-    price = models.DecimalField(max_digits=10, decimal_places=2)
+    price = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))],)
     stock_quantity = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
 

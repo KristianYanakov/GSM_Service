@@ -143,3 +143,51 @@ class OrderInventoryProtectionTests(APITestCase):
         # Sensitive fields should not be present in the response
         for forbidden in ("full_name", "phone", "email", "shipping_address", "notes"):
             self.assertNotIn(forbidden, data)
+
+    def test_rejects_invalid_phone_numbers(self):
+        for bad_phone in ("++++++", "------", "000000", "088 12"):
+            payload = {
+                **self.base_payload,
+                "phone": bad_phone,
+                "items": [{"product_id": self.product.id, "quantity": 1}],
+            }
+            res = self.client.post(self.url, payload, format="json")
+            self.assertEqual(res.status_code, 400, f"Expected 400 for phone={bad_phone!r}")
+
+    def test_normalize_valid_bg_phone_to_e164(self):
+        payload = {
+            **self.base_payload,
+            "phone": "088 123 4567",
+            "items" : [{"product_id": self.product.id, "quantity": 1}],
+        }
+        res = self.client.post(self.url, payload, format="json")
+        self.assertEqual(res.status_code, 201)
+        order = Order.objects.get(order_number=res.json()["order_number"])
+        self.assertEqual(order.phone, "+359881234567")
+
+    def test_rejects_order_without_delivery_info(self):
+        payload = {
+            **self.base_payload,
+            "econt_office": "",
+            "shipping_address": "",
+            "items": [{"product_id": self.product.id, "quantity": 1}],
+        }
+        res = self.client.post(self.url, payload, format="json")
+        self.assertEqual(res.status_code, 400)
+
+    def test_rejects_oversized_notes_and_short_name(self):
+        # notes over 1000 chars
+        payload = {
+            **self.base_payload,
+            "notes": "x" * 1001,
+            "items": [{"product_id": self.product.id, "quantity": 1}],
+        }
+        self.assertEqual(self.client.post(self.url, payload, format="json").status_code, 400)
+
+        # Full name under 3 chars
+        payload = {
+            **self.base_payload,
+            "full_name": "Iv",
+            "items": [{"product_id": self.product.id, "quantity": 1}],
+        }
+        self.assertEqual(self.client.post(self.url, payload, format="json").status_code, 400)
