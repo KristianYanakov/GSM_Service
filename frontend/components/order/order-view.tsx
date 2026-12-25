@@ -37,18 +37,12 @@ const statusMeta: Record<
   cancelled: { label: 'Cancelled', tone: 'danger' },
 }
 
-export function OrderView({
-  id,
-  statusOverride,
-}: {
-  id: string
-  statusOverride?: OrderStatus
-}) {
+export function OrderView({ id }: { id: string }) {
   const { lastOrder } = useCart()
   const [order, setOrder] = useState<PlacedOrder | null>(
     lastOrder?.id === id ? lastOrder : null
   )
-  const [backendStatus, setBackendStatus] = useState<OrderStatus>('pending')
+  const [status, setStatus] = useState<OrderStatus>('pending')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
@@ -59,7 +53,7 @@ export function OrderView({
     getOrderByNumber(id)
       .then((data) => {
         if (!active) return
-        setBackendStatus(data.status || 'pending')
+        setStatus(data.status || 'pending')
         setOrder((prev) => ({
           id: data.order_number || id,
           total: parseFloat(data.total_price) || prev?.total || 0,
@@ -134,7 +128,6 @@ export function OrderView({
     )
   }
 
-  const status = statusOverride || backendStatus
   const meta = statusMeta[status] || statusMeta.pending
   const fresh = status === 'pending'
 
@@ -151,7 +144,7 @@ export function OrderView({
   const delivery = order.customer.econtOffice
     ? order.customer.econtOffice
     : order.customer.address
-      ? `Econt delivery to address `
+      ? 'Econt delivery to address'
       : 'Econt delivery'
 
   return (
