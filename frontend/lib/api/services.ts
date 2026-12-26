@@ -18,12 +18,16 @@ export interface ApiServiceItem {
 
 export const getServiceCategories = async (): Promise<ApiServiceCategory[]> => {
   const data = await apiRequest<ApiServiceCategory[] | { results: ApiServiceCategory[] }>(
-    "/services/categories/"
+    "/services/categories/",
+    { next: { revalidate: 300 } }
   );
   return unwrapResults(data);
 };
 
 export const getServices = async (): Promise<ApiServiceItem[]> => {
-  const data = await apiRequest<ApiServiceItem[] | { results: ApiServiceItem[] }>("/services/");
+  const data = await apiRequest<ApiServiceItem[] | { results: ApiServiceItem[] }>(
+    "/services/",
+    { next: { revalidate: 300 } }
+  );
   return unwrapResults(data);
 };

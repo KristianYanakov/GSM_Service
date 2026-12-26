@@ -27,14 +27,20 @@ export interface ApiShopInfo {
 }
 
 export const getLocations = async (): Promise<ApiLocation[]> => {
-  const data = await apiRequest<ApiLocation[] | { results: ApiLocation[] }>("/shop-info/locations/");
+  const data = await apiRequest<ApiLocation[] | { results: ApiLocation[] }>(
+    "/shop-info/locations/",
+    { next: { revalidate: 300 } }
+  );
   return unwrapResults(data);
 };
 
 export const getGallery = async (): Promise<ApiGalleryImage[]> => {
-  const data = await apiRequest<ApiGalleryImage[] | { results: ApiGalleryImage[] }>("/shop-info/gallery/");
+  const data = await apiRequest<ApiGalleryImage[] | { results: ApiGalleryImage[] }>(
+    "/shop-info/gallery/",
+    { next: { revalidate: 300 } }
+  );
   return unwrapResults(data);
 };
 
 export const getShopInfo = (): Promise<ApiShopInfo> =>
-  apiRequest<ApiShopInfo>("/shop-info/info/");
+  apiRequest<ApiShopInfo>("/shop-info/info/", { next: { revalidate: 300 } });

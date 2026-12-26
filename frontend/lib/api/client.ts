@@ -22,18 +22,23 @@ export class ApiError extends Error {
   }
 }
 
+type ApiRequestInit = RequestInit & {
+  next?: { revalidate?: number | false; tags?: string[] };
+};
+
 export async function apiRequest<T>(
   endpoint: string,
-  options: RequestInit = {}
+  options: ApiRequestInit = {}
 ): Promise<T> {
   const url = `${BASE_URL}${endpoint}`;
+  const hasCachingOption = options.cache !== undefined || options.next !== undefined;
   const res = await fetch(url, {
     ...options,
     headers: {
       "Content-Type": "application/json",
       ...options.headers,
     },
-    cache: "no-store",
+    ...(hasCachingOption ? {} : { cache: "no-store" as const }),
   });
 
   const data = await res.json().catch(() => null);
