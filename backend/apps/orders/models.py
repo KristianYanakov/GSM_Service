@@ -52,6 +52,9 @@ class Order(TimeStampedModel):
                             }
                         )
 
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
     def __str__(self):
         return f"Order #{self.pk} - {self.full_name}"
 
@@ -66,6 +69,9 @@ class OrderItem(TimeStampedModel):
         if not self.price_at_purchase:
             self.price_at_purchase = self.product.price
         super().save(*args, **kwargs)
+
+    class Meta:
+        ordering = ["id"]
 
     def __str__(self):
         return f"{self.quantity} x {self.product.name}"

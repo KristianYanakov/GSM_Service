@@ -13,6 +13,9 @@ class ShopLocation(TimeStampedModel):
     working_hours_weekdays = models.CharField(max_length=100, blank=True, help_text="e.g. '09:00–18:00'")
     working_hours_weekends = models.CharField(max_length=100, blank=True, help_text="e.g. '10:00–14:00' or 'Closed'")
 
+    class Meta:
+        ordering = ["id"]
+
     def __str__(self):
         return self.name
 
@@ -23,7 +26,7 @@ class GalleryImage(TimeStampedModel):
     order = models.PositiveIntegerField(default=0)
 
     class Meta:
-        ordering = ["order"]
+        ordering = ["order", "id"]
 
     def __str__(self):
         return self.caption or f"Gallery image #{self.pk}"

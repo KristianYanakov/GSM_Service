@@ -9,6 +9,7 @@ class ServiceCategory(TimeStampedModel):
 
     class Meta:
         verbose_name_plural = "Service Categories"
+        ordering = ["name", "id"]
 
     def __str__(self):
         return self.name
@@ -21,6 +22,9 @@ class Service(TimeStampedModel):
     price_from = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.00"))],help_text="Starting price")
     turnaround_time = models.CharField(max_length=100, blank=True, help_text="e.g. '30 min', '1-2 days'")
     is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["name", "id"]
 
     def __str__(self):
         return self.name

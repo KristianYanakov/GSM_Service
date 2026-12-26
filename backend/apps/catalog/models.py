@@ -12,6 +12,7 @@ class Category(TimeStampedModel):
 
     class Meta:
         verbose_name_plural = "Categories"
+        ordering = ["name", "id"]
 
     def __str__(self):
         return self.name
@@ -31,6 +32,9 @@ class Product(TimeStampedModel):
     stock_quantity = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
 
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
     def __str__(self):
         return self.name
 
@@ -42,7 +46,7 @@ class ProductImage(TimeStampedModel):
     order = models.PositiveIntegerField(default=0, help_text="Controls gallery display order")
 
     class Meta:
-        ordering = ["order"]
+        ordering = ["order", "id"]
 
     def __str__(self):
         return f"Image for {self.product.name}"
