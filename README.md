@@ -1,254 +1,241 @@
-# GSM Shop — Online Store & Repair Service Platform
+# GSM Service — Online Store & Phone Repair Platform
 
-A full-stack web platform for a real-world GSM (phone & accessories) shop that also offers phone repair services. The site combines an online store (cash/card-on-delivery via Econt), a services/repairs listing, and a location/gallery section showcasing the physical shop.
+A full-stack e-commerce and service platform for a real-world GSM shop selling smartphones and accessories alongside in-store phone repair services. Built with a **Django REST Framework + PostgreSQL** backend and a **Next.js (App Router) + TypeScript** frontend, designed around guest cash/card-on-delivery checkout via Econt, strong server-side data integrity, and defense-in-depth security.
 
-## Project Status
+> **Status:** Beta — core storefront, repair catalog, guest checkout, order tracking, admin workflows, security hardening, and automated backend tests are implemented. Pre-production deployment & Econt API integration are next.
 
-🚧 **In active development.**
-
-- ✅ Backend API — fully functional
-- ✅ Frontend — core shopping flow (store, cart, checkout, order confirmation) and content pages (services, location/map/gallery) working end-to-end
-- ⏳ Homepage, UX polish, and deployment — in progress
+---
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Backend | Django + Django REST Framework |
-| Database | PostgreSQL |
-| Frontend | React (Vite) |
-| UI Library | Material UI (MUI) |
-| State Management | Redux Toolkit |
-| Routing | React Router |
-| Maps | Leaflet / OpenStreetMap |
-| HTTP Client | Axios |
-| Shipping | Econt (cash/card-on-delivery flow; no online payment gateway currently) |
+| **Backend** | Python 3.13, Django 6.1, Django REST Framework 3.18 |
+| **Database** | PostgreSQL |
+| **Backend Security & Validation** | `django-axes`, `django-cors-headers`, `django-environ`, `phonenumbers`, Pillow |
+| **Frontend** | Next.js 16 (App Router), React 19, TypeScript |
+| **Styling & UI** | Tailwind CSS v4, shadcn/ui (`@base-ui/react`), Lucide Icons, Sonner |
+| **Maps** | Leaflet + React Leaflet (OpenStreetMap) |
+| **Package Manager** | `npm` |
+| **Shipping / Payment** | Econt cash/card-on-delivery flow |
+
+---
 
 ## Features
 
-### Store
-- Product catalog with category and type filtering (`?category=`, `?type=`)
-- Product detail pages with image galleries
-- Cart (Redux-backed, persists across navigation within a session)
-- Guest checkout — no account required
-- Order confirmation page with a shareable, non-guessable order status link
+### Online Store
+- Server-side paginated and sortable product catalog (`?category=`, `?type=phone|accessory`, `?ordering=price|-price|-created_at`, `?page=`)
+- Product detail pages with multi-image galleries, stock indicators, specs, and related items
+- Persistent guest cart (`localStorage`) with **live backend revalidation** (`?ids=`) on `/cart` and `/checkout` to catch price changes, stock drops, or deactivated items before ordering
+- Frictionless guest checkout (no account required) with Bulgarian/international phone validation (`phonenumbers` → E.164 normalization)
+- Non-guessable UUIDv4 order confirmation & status tracking page (`/order/<uuid>`)
 
-### Services
-- Repair/services listing grouped by category, with starting prices and turnaround times
+### Repair Services
+- Active repair services grouped by category with starting prices, turnaround times, 4-step workflow, and FAQ
 
-### Location
-- Shop address, phone, and working hours
-- Interactive map (Leaflet) showing the physical store location
-- Photo gallery of the shop
+### Shop Location & Gallery
+- Interactive Leaflet/OpenStreetMap store map, working hours, directions link, shop overview, and photo lightbox gallery — all managed from Django Admin
 
 ### Admin (Django Admin)
-- Full content management: products, categories, images, services, orders, gallery, shop info
-- Inline product image galleries with primary-image and ordering controls
-- Order status updates directly from the order list
-- Singleton enforcement for shop-wide info (only one `ShopInfo` row can ever exist)
+- Full CMS for products, categories, inline product galleries (with single-primary-image enforcement), services, shop locations, gallery images, and singleton `ShopInfo`
+- Order management with search by UUID/tracking/customer, inline `OrderItem` editing with read-only snapshotted prices, and enforced status transitions
+
+---
+
+## Architecture & Security Highlights
+
+- **Fail-closed defaults:** `wsgi.py` and `asgi.py` default to `config.settings.prod` (`DEBUG = False` hard-locked). DRF defaults to `IsAdminUser`, with public endpoints explicitly opting into `AllowAny`.
+- **Proxy-aware rate limiting:** Checkout (`POST /api/orders/`) and order lookup (`GET /api/orders/<uuid>/`) are throttled with DRF's `NUM_PROXIES` configured via `DRF_NUM_PROXIES` so spoofed `X-Forwarded-For` headers cannot bypass rate limits.
+- **Inventory & order integrity:**
+  - Transactional checkout (`apps/orders/services.py`) uses `transaction.atomic()` + `select_for_update()` to prevent overselling under concurrent requests.
+  - Server-side caps on quantity per item, distinct items per order, duplicate product rejection, and a `cancel_stale_orders` management command to auto-cancel unconfirmed `pending` orders and restore stock.
+  - `OrderItem.price_at_purchase` is snapshotted at purchase time and `Order.total_price` is computed server-side.
+  - Explicit `Order.ALLOWED_TRANSITIONS` state machine and `OrderItem.clean()` stock checks prevent invalid status rollbacks or negative stock in Admin.
+- **Privacy & PII minimization:** Public `GET /api/orders/<uuid>/` returns only masked customer info (`Ivan P.`, `•••••••567`, generic delivery summary) and omits email, home street address, and notes. Analytics redacts `/order/<uuid>` paths, and `Referrer-Policy: strict-origin-when-cross-origin` prevents UUID leakage to external links.
+- **Admin & frontend hardening:** Configurable `DJANGO_ADMIN_URL`, `django-axes` brute-force login lockout (proxy-aware), 5 MB image upload validator, and Next.js security headers (`Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`, HSTS in production).
+- **Performance:** N+1-free product listing queries (verified with `assertNumQueries(3)`), deterministic `Meta.ordering` across all models, and Next.js `revalidate` caching on read-only endpoints while keeping orders and cart revalidation strictly `no-store`.
+
+---
 
 ## Project Structure
 
-```
-gsm-shop/
+```text
+GSM_Service/
 ├── backend/
 │   ├── config/
 │   │   ├── settings/
-│   │   │   ├── base.py        # Shared settings
-│   │   │   ├── dev.py         # Local dev overrides
-│   │   │   └── prod.py        # Production overrides
+│   │   │   ├── base.py          # Shared settings (DRF, CORS, Axes, DB, i18n)
+│   │   │   ├── dev.py           # Local development overrides
+│   │   │   └── prod.py          # Hardened production settings (HTTPS, HSTS, SMTP, logging)
 │   │   ├── urls.py
-│   │   ├── asgi.py
-│   │   └── wsgi.py
-│   │
+│   │   ├── wsgi.py              # Defaults to config.settings.prod
+│   │   └── asgi.py              # Defaults to config.settings.prod
 │   ├── apps/
-│   │   ├── catalog/            # Products, categories, product images
-│   │   ├── orders/              # Orders, order items, checkout logic
-│   │   ├── services/             # Repair/services listing
-│   │   ├── shop_info/             # Shop location, gallery, general shop info
-│   │   └── core/                  # Shared abstract base models
-│   │
-│   ├── media/                     # User-uploaded images (gitignored)
-│   ├── manage.py
+│   │   ├── catalog/             # Categories, Products, ProductImages, pagination/sorting API
+│   │   ├── orders/              # Orders, OrderItems, services.py, management commands, tests
+│   │   ├── services/            # Repair categories & services
+│   │   ├── shop_info/           # Locations, GalleryImages, singleton ShopInfo
+│   │   └── core/                # Shared TimeStampedModel & image validators
 │   ├── requirements/
 │   │   └── base.txt
-│   ├── .env                       # Local secrets (gitignored, not committed)
-│   └── .env.example                # Template for required env vars
+│   ├── manage.py
+│   └── .env.example
 │
 └── frontend/
-    ├── src/
-    │   ├── api/                    # Axios API layer, one module per backend app
-    │   ├── app/
-    │   │   └── store.js            # Redux store config
-    │   ├── features/
-    │   │   └── cart/                # Redux slice + selectors for cart state
-    │   ├── components/
-    │   │   ├── layout/               # Header, Footer
-    │   │   ├── product/               # ProductCard, ProductGrid
-    │   │   └── common/                 # Shared UI (LoadingSpinner, etc.)
-    │   ├── pages/                     # One component per route
-    │   ├── theme/
-    │   │   └── theme.js               # MUI theme customization
-    │   ├── App.jsx                    # Route definitions
-    │   └── main.jsx                   # Entry point, providers
-    ├── .env                        # Local env (gitignored)
-    └── .env.example
+    ├── app/                     # Next.js App Router pages (home, store, services, location, cart, checkout, order)
+    ├── components/              # Feature components, cart provider, SafeAnalytics, shadcn/ui primitives
+    ├── lib/
+    │   ├── api/                 # Typed fetch client + per-app API modules
+    │   ├── products.ts          # Product/category types & API adapters
+    │   ├── services.ts          # Service types, adapters & FAQs
+    │   └── site.ts              # Site metadata & formatting helpers
+    ├── next.config.mjs          # Security headers (CSP, HSTS, etc.) & image config
+    ├── package.json
+    └── .env.local.sample
 ```
 
-## Backend Setup (Local Development)
+---
 
-### 1. Prerequisites
-- Python 3.11+
+## Local Development Setup
+
+### Prerequisites
+- Python 3.11+ (3.13 recommended)
 - PostgreSQL 15+
-- A virtual environment tool (`venv`)
+- Node.js 20+ and `npm`
 
-### 2. Clone and install dependencies
+### 1. Backend Setup
 
 ```bash
-git clone <repo-url>
-cd gsm-shop/backend
-python -m venv venv
-source venv/bin/activate      # Windows: venv\Scripts\activate
+cd backend
+python -m venv .venv
+# Windows (PowerShell):
+.\.venv\Scripts\Activate.ps1
+# macOS / Linux:
+source .venv/bin/activate
+
 pip install -r requirements/base.txt
-```
-
-### 3. Configure environment variables
-
-```bash
 cp .env.example .env
 ```
 
-Required variables (see `.env.example` for the full list):
+Fill in `backend/.env` (generate a secret key with `python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"`):
 
 | Variable | Description |
 |---|---|
-| `DJANGO_SECRET_KEY` | Generate with `python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"` |
-| `DJANGO_DEBUG` | `True` for local dev |
-| `DJANGO_ALLOWED_HOSTS` | e.g. `localhost,127.0.0.1` |
-| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | PostgreSQL connection details |
-| `CORS_ALLOWED_ORIGINS` | Frontend origin, e.g. `http://localhost:5173` |
+| `DJANGO_SECRET_KEY` | Secret key for cryptographic signing |
+| `DJANGO_DEBUG` | Used only by `dev.py` (`prod.py` always forces `False`) |
+| `DJANGO_ALLOWED_HOSTS` | Comma-separated allowed hosts (e.g. `localhost,127.0.0.1`) |
+| `DJANGO_ADMIN_URL` | Admin URL path (`admin/` in dev; randomize in prod) |
+| `DRF_NUM_PROXIES` | Trusted reverse proxies (`0` locally, `1` behind nginx) |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | PostgreSQL connection settings |
+| `CORS_ALLOWED_ORIGINS` | Allowed frontend origins (e.g. `http://localhost:3000`) |
+| `CSRF_TRUSTED_ORIGINS` | Trusted HTTPS origins for Admin in production |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | SMTP settings (used in `prod.py`) |
 
-### 4. Set up PostgreSQL
-
-```sql
-CREATE DATABASE gsm_shop;
-CREATE USER gsm_shop_user WITH PASSWORD 'your-password';
-GRANT ALL PRIVILEGES ON DATABASE gsm_shop TO gsm_shop_user;
-```
-
-> **Note (Postgres 15+):** the `public` schema no longer grants `CREATE` to all users by default. Connect to the `gsm_shop` database specifically and run:
-> ```sql
-> GRANT ALL ON SCHEMA public TO gsm_shop_user;
-> ```
-
-### 5. Run migrations and create an admin user
+Run migrations, create a superuser, and start the dev server:
 
 ```bash
 python manage.py migrate
 python manage.py createsuperuser
-```
-
-### 6. Run the dev server
-
-```bash
 python manage.py runserver
 ```
 
-- Admin panel: `http://127.0.0.1:8000/admin/`
 - API root: `http://127.0.0.1:8000/api/`
+- Admin panel: `http://127.0.0.1:8000/admin/`
 
-## Frontend Setup (Local Development)
-
-### 1. Install dependencies
+### 2. Frontend Setup
 
 ```bash
-cd gsm-shop/frontend
+cd frontend
 npm install
+cp .env.local.sample .env.local
 ```
 
-### 2. Configure environment variables
-
-```bash
-cp .env.example .env
-```
+Configure `frontend/.env.local`:
 
 ```env
-VITE_API_URL=http://127.0.0.1:8000/api
+NEXT_PUBLIC_API_URL=http://127.0.0.1:8000/api
+NEXT_PUBLIC_BACKEND_ORIGIN=http://127.0.0.1:8000
 ```
 
-### 3. Run the dev server
+Start the Next.js dev server:
 
 ```bash
 npm run dev
 ```
 
-Visit `http://localhost:5173`. Requires the backend to be running simultaneously on `http://127.0.0.1:8000`.
+Visit `http://localhost:3000`.
+
+---
+
+## Testing & Useful Commands
+
+```bash
+# Run the full backend test suite (throttling, validation, stock/state machine, pagination, N+1)
+cd backend
+python manage.py test
+
+# Audit production settings with Django's built-in deployment checker
+python manage.py check --deploy --settings=config.settings.prod
+
+# Preview or cancel unconfirmed pending orders older than 48 hours (restores stock)
+python manage.py cancel_stale_orders --hours 48 --dry-run
+python manage.py cancel_stale_orders --hours 48
+
+# Unlock accounts locked by django-axes during testing
+python manage.py axes_reset
+
+# Type-check & build the frontend
+cd frontend
+npm run build
+```
+
+---
 
 ## API Overview
 
-All endpoints are prefixed with `/api/`. List endpoints are paginated (`PAGE_SIZE = 12`) and return results under a `results` key.
+All endpoints are prefixed with `/api/`.
 
 ### Catalog
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/catalog/categories/` | List product categories |
-| GET | `/catalog/products/` | List active products. Supports `?category=<slug>` and `?type=phone\|accessory` |
-| GET | `/catalog/products/<slug>/` | Product detail with full image gallery |
+| `GET` | `/catalog/categories/` | List all product categories (unpaginated) |
+| `GET` | `/catalog/products/` | Paginated (`PAGE_SIZE=12`) active products. Supports `?category=`, `?type=phone\|accessory`, `?ordering=price\|-price\|-created_at`, `?page=`, and `?ids=1,2,3` (unpaginated cart revalidation, max 50) |
+| `GET` | `/catalog/products/<slug>/` | Single product detail with full image gallery |
 
 ### Orders
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/orders/` | Create a new order (public, rate-limited to 5/hour per IP, honeypot-protected) |
-| GET | `/orders/<order_number>/` | Retrieve order status by UUID (given to customer at checkout) |
+| `POST` | `/orders/` | Create a guest order (throttled, honeypot-protected, transactional stock deduction) |
+| `GET` | `/orders/<order_number>/` | Retrieve order status and masked summary by UUIDv4 (throttled) |
 
-> There is intentionally **no** endpoint to list all orders publicly. Order management happens via Django admin only.
+> There is intentionally **no** public endpoint to list orders. Order management happens strictly via Django Admin.
 
 ### Services
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/services/categories/` | List service categories |
-| GET | `/services/` | List active repair/services offered |
+| `GET` | `/services/categories/` | List all service categories (unpaginated) |
+| `GET` | `/services/` | List all active repair services (unpaginated) |
 
 ### Shop Info
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/shop-info/locations/` | List shop location(s) with coordinates & hours |
-| GET | `/shop-info/gallery/` | List gallery images, ordered for display |
-| GET | `/shop-info/info/` | Shop-level info (about text, staff blurb, socials) — singleton, 404s cleanly if unconfigured |
+| `GET` | `/shop-info/locations/` | List shop location(s) with coordinates and hours |
+| `GET` | `/shop-info/gallery/` | Ordered shop photo gallery |
+| `GET` | `/shop-info/info/` | Singleton shop overview & social links (`404` if unconfigured) |
 
-## Key Design Decisions
-
-- **Order security:** Orders are looked up via a non-sequential `UUID` (`order_number`), not the database's auto-incrementing ID, to prevent customers from guessing/enumerating other people's orders.
-- **Price integrity:** `OrderItem.price_at_purchase` is snapshotted from the product's price at order time and is never editable after creation, so historical orders remain accurate even if product prices change later.
-- **Order total is computed, not entered:** `Order.total_price` is automatically recalculated via a signal whenever order items are added, changed, or removed — it cannot be manually overridden by a customer.
-- **Abuse protection on checkout:** The public order-creation endpoint is protected with DRF rate limiting (5 requests/hour per IP) and a honeypot field to deter basic bots.
-- **Read/write serializer separation:** Orders use separate serializers for customer-submitted data (`OrderCreateSerializer`) vs. server-rendered data (`OrderReadSerializer`), so customers can never set fields like `status` or `total_price` themselves.
-- **Singleton pattern for `ShopInfo`:** Enforced both at the model level (`save()` pins `pk=1`) and in Django admin (add/delete permissions disabled once one row exists), since there's only ever one shop-info record.
-- **Cart state lives in Redux, not the backend:** The cart is entirely client-side until checkout — no account or session is required to browse and add items, keeping the shopping flow frictionless for guest customers.
-
-## Environment & Secrets
-
-- `.env` files are **never committed** — only `.env.example` templates are tracked.
-- Media uploads (`backend/media/`) are gitignored; they should be handled via object storage (e.g. S3) in production, not stored in git.
-- Database: PostgreSQL is used in both development and production — SQLite is not used, to avoid concurrency issues with simultaneous order writes.
-
-## Known Technical Notes
-
-- Built against **MUI v9**, which uses the newer `<Grid size={{ xs: ..., md: ... }}>` API rather than the older `<Grid item xs={...}>` syntax.
-- Leaflet requires a manual marker-icon fix and an `invalidateSize()` call after mount to render correctly inside MUI's Grid/Box layout system — see `LocationPage.jsx`.
-- DRF's default rate-limit cache (`LocMemCache`) is per-process; production deployment with multiple workers will need a shared cache backend (e.g. Redis) for rate limiting to work correctly across all of them.
+---
 
 ## Roadmap
 
-- [x] Backend API (models, admin, serializers, views, security hardening)
-- [x] Core shopping flow (store, product detail, cart, checkout, order confirmation)
-- [x] Services page
-- [x] Location page with map and gallery
-- [ ] Homepage
-- [ ] UX polish (category filter UI, empty/loading states, 404 page, mobile pass)
-- [ ] Production deployment (hosting, HTTPS, shared cache, static/media serving)
-- [ ] Econt API integration (office picker, tracking sync)
-- [ ] Optional: staff member profiles, online prepayment option
+- [x] Backend API (catalog, orders, services, shop info, Django Admin)
+- [x] Next.js 16 storefront (home, store, product detail, cart, guest checkout, order tracking, services, location/map/gallery)
+- [x] Security hardening (proxy-aware throttling, `django-axes`, CSP/security headers, PII masking, input validation, `prod.py`)
+- [x] Core logic & performance fixes (server-side pagination/sorting, live cart revalidation, order state machine, N+1 fix, backend test suite)
+- [ ] Econt API integration (office picker & automated tracking sync)
+- [ ] Pre-production deployment (Cloudflare Turnstile, Admin 2FA, Redis cache, HTTPS/nginx, S3/R2 media, GDPR Privacy Policy)
+- [ ] Optional: online prepayment option, CI/CD pipeline
+
+---
 
 ## License
 
