@@ -6,7 +6,7 @@ import { ProductPurchase } from '@/components/product/product-purchase'
 import { ProductTabs } from '@/components/product/product-tabs'
 import { ProductCard } from '@/components/product-card'
 import { getProductBySlug, getProducts } from '@/lib/api/catalog'
-import { adaptApiProduct, categorySlug, getProduct, products, type Product } from '@/lib/products'
+import { adaptApiProduct, categorySlug, type Product } from '@/lib/products'
 
 async function fetchProductData(slug: string): Promise<{ product: Product | null; related: Product[] }> {
   try {
@@ -23,14 +23,7 @@ async function fetchProductData(slug: string): Promise<{ product: Product | null
 
     return { product, related }
   } catch {
-    const fallback = getProduct(slug) || null
-    const related = fallback
-      ? [
-          ...products.filter((p) => p.category === fallback.category && p.slug !== fallback.slug),
-          ...products.filter((p) => p.category !== fallback.category),
-        ].slice(0, 4)
-      : []
-    return { product: fallback, related }
+    return { product: null, related: [] }
   }
 }
 

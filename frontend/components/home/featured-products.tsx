@@ -7,10 +7,10 @@ import { ProductCard } from '@/components/product-card'
 import { SectionHeading } from '@/components/page-header'
 import { buttonVariants } from '@/components/ui/button'
 import { getProducts } from '@/lib/api/catalog'
-import { adaptApiProduct, products as fallbackProducts, type Product } from '@/lib/products'
+import { adaptApiProduct, type Product } from '@/lib/products'
 
 export function FeaturedProducts() {
-  const [items, setItems] = useState<Product[]>(fallbackProducts.slice(0, 4))
+  const [items, setItems] = useState<Product[]>([])
 
   useEffect(() => {
     getProducts({ featured: true })
@@ -22,9 +22,11 @@ export function FeaturedProducts() {
         }
       })
       .catch(() => {
-        // Keep fallback featured products
+        // Hide section if API is unreachable
       })
   }, [])
+
+  if (items.length === 0) return null
 
   return (
     <section className="bg-card py-14 md:py-20">

@@ -18,6 +18,15 @@ class Order(TimeStampedModel):
         ("cancelled", "Cancelled"),
     ]
 
+    ALLOWED_TRANSITIONS = {
+        "pending": {"confirmed", "cancelled"},
+        "confirmed": {"shipped", "cancelled"},
+        "shipped": {"delivered", "cancelled"},  # customer refused parcel -> returned
+        "delivered": {"paid"},  # Econt COD payout received
+        "paid": set(),  # final state
+        "cancelled": {"pending"},  # reopen mistake -> pending only (if in stock)
+    }
+
     order_number = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
 
     full_name = models.CharField(max_length=150)
@@ -33,24 +42,36 @@ class Order(TimeStampedModel):
     notes = models.TextField(blank=True)
 
     def clean(self):
-        """
-        Проверява в Django Admin дали има достатъчно наличност, ако отказана ('cancelled')
-        поръчка се връща обратно към активен статус.
-        """
         super().clean()
-        if self.pk:
-            old_status = Order.objects.filter(pk=self.pk).values_list("status", flat=True).first()
-            if old_status == "cancelled" and self.status != "cancelled":
-                for item in self.items.select_related("product").all():
-                    if item.product.stock_quantity < item.quantity:
-                        raise ValidationError(
-                            {
-                                "status": (
-                                    f"Недостатъчна наличност за '{item.product.name}' "
-                                    f"(налични: {item.product.stock_quantity}, нужни: {item.quantity})."
-                                )
-                            }
-                        )
+        if not self.pk:
+            return
+
+        old_status = Order.objects.filter(pk=self.pk).values_list("status", flat=True).first()
+        if not old_status or old_status == self.status:
+            return
+
+        # 1. Enforce valid status transitions
+        allowed = self.ALLOWED_TRANSITIONS.get(old_status, set())
+        if self.status not in allowed:
+            raise ValidationError(
+                {"status": f"Cannot change order status from '{old_status}' to '{self.status}'."}
+            )
+
+        # 2. If reopening a cancelled order, verify stock is still available
+        if old_status == "cancelled" and self.status != "cancelled":
+            for item in self.items.select_related("product").all():
+                if item.product.stock_quantity < item.quantity:
+                    raise ValidationError(
+                        {
+                            "status": (
+                                f"Недостатъчна наличност за '{item.product.name}' "
+                                f"(налични: {item.product.stock_quantity}, нужни: {item.quantity})."
+                            )
+                        }
+                    )
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
 
     def __str__(self):
         return f"Order #{self.pk} - {self.full_name}"
@@ -63,9 +84,44 @@ class OrderItem(TimeStampedModel):
     price_at_purchase = models.DecimalField(max_digits=10, decimal_places=2, editable=False)
 
     def save(self, *args, **kwargs):
-        if not self.price_at_purchase:
+        if self.pk:
+            old_product_id = (
+                OrderItem.objects.filter(pk=self.pk)
+                .values_list("product_id", flat=True)
+                .first()
+            )
+            if old_product_id != self.product_id:
+                self.price_at_purchase = self.product.price
+        elif self.price_at_purchase is None:
             self.price_at_purchase = self.product.price
+
         super().save(*args, **kwargs)
+
+    def clean(self):
+        super().clean()
+        if not self.product_id or not self.order_id:
+            return
+        if self.order.status == "cancelled":
+            return
+
+        needed = self.quantity
+        if self.pk:
+            old_item = OrderItem.objects.filter(pk=self.pk).first()
+            if old_item and old_item.product_id == self.product_id:
+                needed = max(0, self.quantity - old_item.quantity)
+
+        if needed > self.product.stock_quantity:
+            raise ValidationError(
+                {
+                    "quantity": (
+                        f"Недостатъчна наличност за '{self.product.name}' "
+                        f"(налични: {self.product.stock_quantity}, нужни допълнително: {needed})."
+                    )
+                }
+            )
+
+    class Meta:
+        ordering = ["id"]
 
     def __str__(self):
         return f"{self.quantity} x {self.product.name}"

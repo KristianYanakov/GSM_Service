@@ -6,6 +6,8 @@ from apps.catalog.models import Product
 
 import phonenumbers
 
+from .services import InsufficientStockError, ProductUnavailableError, create_order
+
 MAX_QUANTITY_PER_ITEM = 10
 MAX_ITEMS_PER_ORDER = 20
 
@@ -97,43 +99,12 @@ class OrderCreateSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
-        validated_data.pop("website", None)  # Remove honeypot field
+        validated_data.pop("website", None) # remove honeypot field
         items_data = validated_data.pop("items")
-
-        with transaction.atomic():
-            order = Order.objects.create(**validated_data)
-
-            for item in items_data:
-                try:
-                    product = Product.objects.select_for_update().get(
-                        pk=item["product_id"],
-                        is_active=True,
-                    )
-                except Product.DoesNotExist:
-                    raise serializers.ValidationError(
-                        {"items": f"Product {item['product_id']} not found or unavailable."}
-                    )
-
-                requested_qty = item["quantity"]
-                if product.stock_quantity < requested_qty:
-                    raise serializers.ValidationError(
-                        {
-                            "items": (
-                                f"Not enough stock for '{product.name}'. "
-                                f"Available: {product.stock_quantity}, requested: {requested_qty}."
-                            )
-                        }
-                    )
-
-                OrderItem.objects.create(
-                    order=order,
-                    product=product,
-                    quantity=requested_qty,
-                )
-
-            order.refresh_from_db()
-
-        return order
+        try:
+            return create_order(order_data=validated_data, items_data=items_data)
+        except (ProductUnavailableError, InsufficientStockError) as exc:
+            raise serializers.ValidationError({"message": str(exc)})
 
 
 class OrderReadSerializer(serializers.ModelSerializer):

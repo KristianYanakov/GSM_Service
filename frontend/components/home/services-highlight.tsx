@@ -7,10 +7,10 @@ import { ServiceCard } from '@/components/service-card'
 import { SectionHeading } from '@/components/page-header'
 import { buttonVariants } from '@/components/ui/button'
 import { getServices } from '@/lib/api/services'
-import { adaptApiService, services as fallbackServices, type Service } from '@/lib/services'
+import { adaptApiService, type Service } from '@/lib/services'
 
 export function ServicesHighlight() {
-  const [items, setItems] = useState<Service[]>(fallbackServices.filter((s) => s.featured).slice(0, 3))
+  const [items, setItems] = useState<Service[]>([])
 
   useEffect(() => {
     getServices()
@@ -22,9 +22,11 @@ export function ServicesHighlight() {
         }
       })
       .catch(() => {
-        // Keep static highlights if API is unreachable
+        // Hide section if API is unreachable
       })
   }, [])
+
+  if (items.length === 0) return null
 
   return (
     <section className="container-page flex flex-col gap-6 py-14 md:gap-8 md:py-20">

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, Loader2, SlidersHorizontal, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
@@ -16,18 +16,25 @@ import {
   type Filters,
 } from '@/components/store/filter-controls'
 import { getCategories, getProducts } from '@/lib/api/catalog'
-import { adaptApiProduct, products as fallbackProducts, type Product } from '@/lib/products'
+import { adaptApiProduct, type Product } from '@/lib/products'
 import { cn } from '@/lib/utils'
 
-const PAGE_SIZE = 8
+const PAGE_SIZE = 12 // must match Django REST_FRAMEWORK.PAGE_SIZE
 const defaults: Filters = { category: 'all', type: 'all', sort: 'newest' }
+
+const SORT_TO_ORDERING: Record<Filters['sort'], string> = {
+  newest: '-created_at',
+  'price-asc': 'price',
+  'price-desc': '-price',
+}
 
 export function StoreCatalog({ initialCategory }: { initialCategory?: string }) {
   const [filters, setFilters] = useState<Filters>({
     ...defaults,
     category: initialCategory || 'all',
   })
-  const [allProducts, setAllProducts] = useState<Product[]>([])
+  const [visibleProducts, setVisibleProducts] = useState<Product[]>([])
+  const [totalCount, setTotalCount] = useState(0)
   const [catOptions, setCatOptions] = useState(categoryOptions)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -45,7 +52,7 @@ export function StoreCatalog({ initialCategory }: { initialCategory?: string }) 
         }
       })
       .catch(() => {
-        // Keep static fallback category options
+        // Keep default "All categories" option
       })
   }, [])
 
@@ -54,7 +61,10 @@ export function StoreCatalog({ initialCategory }: { initialCategory?: string }) 
     setLoading(true)
     setError(null)
 
-    const apiParams: Record<string, string | undefined> = {}
+    const apiParams: Record<string, string | number | undefined> = {
+      page,
+      ordering: SORT_TO_ORDERING[filters.sort],
+    }
     if (filters.category !== 'all') apiParams.category = filters.category
     if (filters.type === 'phones') apiParams.type = 'phone'
     if (filters.type === 'accessories') apiParams.type = 'accessory'
@@ -62,12 +72,14 @@ export function StoreCatalog({ initialCategory }: { initialCategory?: string }) 
     getProducts(apiParams)
       .then((res) => {
         if (!active) return
-        setAllProducts(res.results.map((p, idx) => adaptApiProduct(p, idx)))
+        setVisibleProducts(res.results.map((p, idx) => adaptApiProduct(p, idx)))
+        setTotalCount(res.count)
       })
       .catch(() => {
         if (!active) return
-        setError('Failed to load products from server. Showing catalog preview.')
-        setAllProducts(fallbackProducts)
+        setError('Could not load products right now. Please try again in a moment.')
+        setVisibleProducts([])
+        setTotalCount(0)
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -76,7 +88,7 @@ export function StoreCatalog({ initialCategory }: { initialCategory?: string }) 
     return () => {
       active = false
     }
-  }, [filters.category, filters.type])
+  }, [filters.category, filters.type, filters.sort, page])
 
   const update = (patch: Partial<Filters>) => {
     setFilters((f) => ({ ...f, ...patch }))
@@ -87,24 +99,7 @@ export function StoreCatalog({ initialCategory }: { initialCategory?: string }) 
     setPage(1)
   }
 
-  const results = useMemo(() => {
-    const list = allProducts.filter((p) => {
-      if (filters.category !== 'all' && p.categorySlug !== filters.category && p.category.toLowerCase() !== filters.category) {
-        return false
-      }
-      if (filters.type === 'phones' && p.type !== 'phone') return false
-      if (filters.type === 'accessories' && p.type !== 'accessory') return false
-      return true
-    })
-    return [...list].sort((a, b) => {
-      if (filters.sort === 'price-asc') return a.price - b.price
-      if (filters.sort === 'price-desc') return b.price - a.price
-      return b.addedAt.localeCompare(a.addedAt) || b.id - a.id
-    })
-  }, [allProducts, filters])
-
-  const pageCount = Math.max(1, Math.ceil(results.length / PAGE_SIZE))
-  const visible = results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  const pageCount = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
   const activeCount = Number(filters.category !== 'all') + Number(filters.type !== 'all')
 
   return (
@@ -173,7 +168,7 @@ export function StoreCatalog({ initialCategory }: { initialCategory?: string }) 
                 Clear all
               </Button>
               <Button size="lg" className="flex-[2]" onClick={() => setSheetOpen(false)}>
-                Show {results.length} {results.length === 1 ? 'result' : 'results'}
+                Show {totalCount} {totalCount === 1 ? 'result' : 'results'}
               </Button>
             </div>
           </SheetContent>
@@ -188,8 +183,8 @@ export function StoreCatalog({ initialCategory }: { initialCategory?: string }) 
 
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground" aria-live="polite">
-          <span className="font-semibold text-navy">{results.length}</span>{' '}
-          {results.length === 1 ? 'product' : 'products'}
+          <span className="font-semibold text-navy">{totalCount}</span>{' '}
+          {totalCount === 1 ? 'product' : 'products'}
         </p>
         {activeCount > 0 && (
           <Button variant="link" size="sm" onClick={clear}>
@@ -203,7 +198,7 @@ export function StoreCatalog({ initialCategory }: { initialCategory?: string }) 
         <div className="flex items-center justify-center py-20">
           <Loader2 className="size-8 animate-spin text-primary" />
         </div>
-      ) : results.length === 0 ? (
+      ) : visibleProducts.length === 0 ? (
         <EmptyState
           image="/images/illustration-no-results.png"
           title="No products found"
@@ -216,7 +211,7 @@ export function StoreCatalog({ initialCategory }: { initialCategory?: string }) 
       ) : (
         <>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5 lg:grid-cols-4">
-            {visible.map((p) => (
+            {visibleProducts.map((p) => (
               <li key={p.slug} className="flex">
                 <ProductCard product={p} className="w-full" />
               </li>
