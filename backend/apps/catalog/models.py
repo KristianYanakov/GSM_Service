@@ -1,6 +1,7 @@
 from django.db import models
 from apps.core.models import TimeStampedModel
 from django.core.validators import MinValueValidator
+from apps.core.validators import validate_image_size
 
 from decimal import Decimal
 
@@ -40,7 +41,7 @@ class Product(TimeStampedModel):
 
 class ProductImage(TimeStampedModel):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="images")
-    image = models.ImageField(upload_to="products/")
+    image = models.ImageField(upload_to="products/", validators=[validate_image_size])
     alt_text = models.CharField(max_length=200, blank=True, help_text="Describe the image for accessibility/SEO")
     is_primary = models.BooleanField(default=False, help_text="Main image shown in listings")
     order = models.PositiveIntegerField(default=0, help_text="Controls gallery display order")
