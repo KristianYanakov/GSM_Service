@@ -54,3 +54,14 @@ class CatalogPaginationAndOrderingTests(APITestCase):
         self.assertEqual(res.status_code, 200)
         returned_ids = {p["id"] for p in res.json()}
         self.assertEqual(returned_ids, {p1.id, p2.id})
+
+    def test_product_list_avoids_n_plus_one_queries(self):
+        # 15 products exist from setUp (12 returned on page 1):
+        # Query 1: COUNT(*) for pagination
+        # Query 2: SELECT products JOIN category (select_related)
+        # Query 3: SELECT product_images WHERE product_id IN (...) (prefetch_related)
+
+        with self.assertNumQueries(3):
+            res = self.client.get(reverse("product-list"))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(len(res.json()["results"]), 12)
