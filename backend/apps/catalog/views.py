@@ -19,12 +19,22 @@ class ProductListView(generics.ListAPIView):
     ordering = ["-created_at", "-id"]  # default: newest first
     permission_classes = [AllowAny]
 
+    def paginate_queryset(self, queryset):
+        # When fetching specific cart items by ID, return all of them (capped at 50 below)
+        if self.request.query_params.get("ids"):
+            return None
+        return super().paginate_queryset(queryset)
+
     def get_queryset(self):
         queryset = (
             Product.objects.filter(is_active=True)
             .select_related("category")
             .prefetch_related("images")
         )
+        ids_param = self.request.query_params.get("ids")
+        if ids_param:
+            id_list = [int(x) for x in ids_param.split(",") if x.strip().isdigit()][:50]
+            return queryset.filter(pk__in=id_list)
 
         category_slug = self.request.query_params.get("category")
         if category_slug:

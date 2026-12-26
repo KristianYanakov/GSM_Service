@@ -65,3 +65,11 @@ export const getProducts = async (
 
 export const getProductBySlug = (slug: string): Promise<ApiProduct> =>
   apiRequest<ApiProduct>(`/catalog/products/${slug}/`);
+
+export const getProductsByIds = async (ids: number[]): Promise<ApiProduct[]> => {
+  if (ids.length === 0) return [];
+  const data = await apiRequest<ApiProduct[] | { results: ApiProduct[] }>(
+    `/catalog/products/?ids=${ids.join(",")}`
+  );
+  return unwrapResults(data);
+};

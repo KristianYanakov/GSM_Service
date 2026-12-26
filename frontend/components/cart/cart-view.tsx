@@ -1,11 +1,13 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowLeft, ArrowRight, Banknote, Trash2, Truck } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { QuantityStepper } from '@/components/quantity-stepper'
 import { EmptyState } from '@/components/empty-state'
+import { Notice } from '@/components/notice'
 import { PageHeader } from '@/components/page-header'
 import { SummaryRow } from '@/components/order-lines'
 import { StatusChip } from '@/components/status-chip'
@@ -14,13 +16,35 @@ import { formatPrice } from '@/lib/site'
 import { cn } from '@/lib/utils'
 
 export function CartView() {
-  const { items, count, subtotal, setQty, remove } = useCart()
+  const { items, count, subtotal, syncNotices, syncCart, setQty, remove } = useCart()
+  const syncedRef = useRef(false)
   const crumbs = [{ label: 'Home', href: '/' }, { label: 'Cart' }]
+
+  useEffect(() => {
+    if (!syncedRef.current && items.length > 0) {
+      syncedRef.current = true
+      syncCart()
+    }
+  }, [items.length, syncCart])
+
+  const syncAlert =
+    syncNotices.length > 0 ? (
+      <div className="container-page pb-6">
+        <Notice tone="warning" title="Your cart was updated">
+          <ul className="list-disc pl-4">
+            {syncNotices.map((msg) => (
+              <li key={msg}>{msg}</li>
+            ))}
+          </ul>
+        </Notice>
+      </div>
+    ) : null
 
   if (items.length === 0) {
     return (
       <>
         <PageHeader title="Your cart" crumbs={crumbs} />
+        {syncAlert}
         <div className="container-page pb-20">
           <EmptyState
             image="/images/illustration-empty-cart.png"
@@ -50,6 +74,7 @@ export function CartView() {
         }
         crumbs={crumbs}
       />
+      {syncAlert}
       <div className="container-page grid items-start gap-6 pb-16 md:pb-24 lg:grid-cols-[1fr_380px] lg:gap-8">
         <section aria-label="Cart items" className="flex flex-col gap-4">
           {/* Desktop table header */}

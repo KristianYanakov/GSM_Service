@@ -1,7 +1,9 @@
 'use client'
 
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import type { Product } from '@/lib/products'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { getProductsByIds } from '@/lib/api/catalog'
+import { adaptApiProduct, type Product } from '@/lib/products'
+import { formatPrice } from '@/lib/site'
 
 type CartLine = { product: Product; qty: number }
 export type CartItem = { product: Product; qty: number; lineTotal: number }
@@ -29,6 +31,9 @@ type CartContextValue = {
   items: CartItem[]
   count: number
   subtotal: number
+  syncNotices: string[]
+  clearSyncNotices: () => void
+  syncCart: () => Promise<void>
   add: (product: Product, qty?: number) => boolean
   setQty: (slug: string, qty: number) => void
   remove: (slug: string) => void
@@ -50,7 +55,10 @@ export function getMaxAllowedQty(product: Product): number {
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>([])
   const [lastOrder, setLastOrder] = useState<PlacedOrder | null>(null)
+  const [syncNotices, setSyncNotices] = useState<string[]>([])
   const [hydrated, setHydrated] = useState(false)
+  const linesRef = useRef<CartLine[]>([])
+  linesRef.current = lines
 
   useEffect(() => {
     try {
@@ -75,6 +83,53 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [lines, hydrated])
 
+  const clearSyncNotices = useCallback(() => setSyncNotices([]), [])
+
+  const syncCart = useCallback(async () => {
+    const currentLines = linesRef.current
+    if (currentLines.length === 0) return
+
+    const ids = Array.from(new Set(currentLines.map((l) => l.product.id).filter(Boolean)))
+    if (ids.length === 0) return
+
+    try {
+      const apiProducts = await getProductsByIds(ids)
+      const freshById = new Map(apiProducts.map((p) => [p.id, adaptApiProduct(p)]))
+      const notices: string[] = []
+      const updatedLines: CartLine[] = []
+
+      for (const line of currentLines) {
+        const fresh = freshById.get(line.product.id)
+        if (!fresh || !fresh.inStock || fresh.stockQuantity <= 0) {
+          notices.push(`${line.product.name} is no longer available and was removed from your cart.`)
+          continue
+        }
+
+        const maxAllowed = getMaxAllowedQty(fresh)
+        let nextQty = line.qty
+        if (nextQty > maxAllowed) {
+          nextQty = maxAllowed
+          notices.push(
+            `${fresh.name} quantity was adjusted to ${maxAllowed} based on current stock.`
+          )
+        }
+
+        if (fresh.price !== line.product.price) {
+          notices.push(
+            `${fresh.name} price updated from ${formatPrice(line.product.price)} to ${formatPrice(fresh.price)}.`
+          )
+        }
+
+        updatedLines.push({ product: fresh, qty: nextQty })
+      }
+
+      setLines(updatedLines)
+      setSyncNotices(notices)
+    } catch {
+      // Keep current cart if API is temporarily unreachable
+    }
+  }, [])
+
   const value = useMemo<CartContextValue>(() => {
     const items: CartItem[] = lines.map((line) => ({
       product: line.product,
@@ -89,6 +144,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       items,
       count: items.reduce((sum, i) => sum + i.qty, 0),
       subtotal,
+      syncNotices,
+      clearSyncNotices,
+      syncCart,
       add: (product, qty = 1) => {
         if (!product || !product.inStock || product.stockQuantity <= 0) return false
 
@@ -121,9 +179,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           }),
         ),
       remove: (slug) => setLines((prev) => prev.filter((l) => l.product.slug !== slug)),
-      clear: () => setLines([]),
+      clear: () => {
+        setLines([])
+        setSyncNotices([])
+      },
     }
-  }, [lines, lastOrder])
+  }, [lines, lastOrder, syncNotices, clearSyncNotices, syncCart])
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }

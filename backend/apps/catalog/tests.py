@@ -42,3 +42,15 @@ class CatalogPaginationAndOrderingTests(APITestCase):
         self.assertEqual(res.status_code, 200)
         self.assertIsInstance(res.json(), list)
         self.assertEqual(len(res.json()), 15)
+
+    def test_products_filter_by_ids_returns_only_active_matches(self):
+        inactive = Product.objects.create(
+            category=self.cat, product_type="phone", name="Hidden", slug="hidden",
+            price=Decimal("130.00"), stock_quantity=5, is_active=False,
+        )
+        p1 = Product.objects.get(slug="phone-1")
+        p2 = Product.objects.get(slug="phone-2")
+        res = self.client.get(reverse("product-list"), {"ids": f"{p1.id},{p2.id},{inactive.id},abc"})
+        self.assertEqual(res.status_code, 200)
+        returned_ids = {p["id"] for p in res.json()}
+        self.assertEqual(returned_ids, {p1.id, p2.id})

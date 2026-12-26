@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Banknote, CreditCard, Loader2, Lock, ShoppingBag, Truck } from 'lucide-react'
@@ -43,10 +43,11 @@ function validate(v: Record<FieldName, string>): Errors {
 }
 
 export function CheckoutView() {
-  const { items, subtotal, count, clear, setLastOrder } = useCart()
+  const { items, subtotal, count, syncNotices, syncCart, clear, setLastOrder } = useCart()
   const router = useRouter()
   const formRef = useRef<HTMLFormElement>(null)
   const alertRef = useRef<HTMLDivElement>(null)
+  const syncedRef = useRef(false)
   const [values, setValues] = useState<Record<FieldName, string>>({
     name: '',
     phone: '',
@@ -62,10 +63,29 @@ export function CheckoutView() {
   const [submitting, setSubmitting] = useState(false)
   const [orderPlaced, setOrderPlaced] = useState(false)
 
+  useEffect(() => {
+    if (!syncedRef.current && items.length > 0 && !orderPlaced) {
+      syncedRef.current = true
+      syncCart()
+    }
+  }, [items.length, orderPlaced, syncCart])
+
+  const syncAlert =
+    syncNotices.length > 0 ? (
+      <Notice tone="warning" title="Your cart was updated">
+        <ul className="list-disc pl-4">
+          {syncNotices.map((msg) => (
+            <li key={msg}>{msg}</li>
+          ))}
+        </ul>
+      </Notice>
+    ) : null
+
   if (items.length === 0 && !submitting && !orderPlaced) {
     return (
       <div className="container-page flex flex-col gap-6 pt-6 pb-20 md:pt-10">
         <CheckoutSteps current={1} />
+        {syncAlert}
         <EmptyState
           image="/images/illustration-empty-cart.png"
           title="Nothing to check out yet"
@@ -196,6 +216,8 @@ export function CheckoutView() {
           Guest checkout — no account needed. We&apos;ll call to confirm your order.
         </p>
       </div>
+
+      {syncAlert}
 
       <Accordion className="rounded-2xl bg-card shadow-soft ring-1 ring-border/60 lg:hidden">
         <AccordionItem value="summary" className="border-none">
