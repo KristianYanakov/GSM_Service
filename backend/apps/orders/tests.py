@@ -10,6 +10,7 @@ from rest_framework.test import APITestCase
 
 from django.core.management import call_command
 from django.utils import timezone
+from django.core.exceptions import ValidationError
 
 from apps.orders.views import OrderCreateThrottle
 from apps.catalog.models import Category, Product
@@ -191,3 +192,41 @@ class OrderInventoryProtectionTests(APITestCase):
             "items": [{"product_id": self.product.id, "quantity": 1}],
         }
         self.assertEqual(self.client.post(self.url, payload, format="json").status_code, 400)
+
+    def test_switching_product_on_order_item_updates_price_and_total(self):
+        expensive = Product.objects.create(
+            category=self.category, product_type="phone", name="Flagship",
+            slug="flagship", price=Decimal("900.00"), stock_quantity=10, is_active=True,
+        )
+        order = Order.objects.create(full_name="Ivan Petrov", phone="+359881234567")
+        item = OrderItem.objects.create(order=order, product=self.product, quantity=1)
+        order.refresh_from_db()
+        self.assertEqual(order.total_price, Decimal("500.00"))
+
+        # Switch item to the 900.00 product
+        item.product = expensive
+        item.save()
+        order.refresh_from_db()
+        self.assertEqual(item.price_at_purchase, Decimal("900.00"))
+        self.assertEqual(order.total_price, Decimal("900.00"))
+
+    def test_order_item_clean_blocks_negative_stock(self):
+        order = Order.objects.create(full_name="Ivan Petrov", phone="+359881234567")
+        item = OrderItem(order=order, product=self.product, quantity=999)
+        with self.assertRaises(ValidationError):
+            item.full_clean()
+
+    def test_status_transitions_block_invalid_and_allow_valid_flow(self):
+        order = Order.objects.create(full_name="Ivan Petrov", phone="+359881234567", status="pending")
+        OrderItem.objects.create(order=order, product=self.product, quantity=1)
+
+        # Valid progression: pending -> confirmed -> shipped -> delivered -> paid
+        for next_status in ("confirmed", "shipped", "delivered", "paid"):
+            order.status = next_status
+            order.full_clean()
+            order.save()
+
+        # Invalid: cannot cancel a paid order
+        order.status = "cancelled"
+        with self.assertRaises(ValidationError):
+            order.full_clean()
