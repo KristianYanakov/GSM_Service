@@ -21,7 +21,7 @@ class ProductListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Product
-        fields = ["id", "name", "slug", "category", "product_type", "price", "stock_quantity", "primary_image"]
+        fields = ["id", "name", "slug", "category", "product_type", "price", "stock_quantity", "primary_image", "created_at"]
 
     def get_primary_image(self, obj):
         image = obj.images.filter(is_primary=True).first() or obj.images.first()

@@ -19,11 +19,11 @@ export interface ApiGalleryImage {
 }
 
 export interface ApiShopInfo {
+  shop_name?: string;
   about_text?: string;
-  staff_blurb?: string;
+  staff_description?: string;
   facebook_url?: string;
   instagram_url?: string;
-  email?: string;
 }
 
 export const getLocations = async (): Promise<ApiLocation[]> => {

@@ -54,10 +54,7 @@ export function adaptApiCategory(cat: ApiCategory): CategoryTile {
 export function adaptApiProduct(p: ApiProduct, index = 0): Product {
   const catName = p.category?.name || 'Accessories'
   const catSlug = p.category?.slug || catName.toLowerCase()
-  const isPhone =
-    p.product_type === 'phone' ||
-    catSlug.includes('phone') ||
-    catName.toLowerCase().includes('phone')
+  const isPhone = p.product_type === 'phone'
 
   const rawPrimary = p.primary_image?.image || p.images?.[0]?.image
   const fallbackImage = isPhone ? '/images/p-phone-1.png' : '/images/p-case.png'
