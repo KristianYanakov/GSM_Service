@@ -18,14 +18,6 @@ export type Service = {
   featured?: boolean
 }
 
-export const serviceCategories: ServiceCategory[] = [
-  'Screen Repair',
-  'Battery',
-  'Charging Port',
-  'Water Damage',
-  'Software',
-]
-
 export function adaptApiService(s: ApiServiceItem, index = 0): Service {
   return {
     id: s.id,
@@ -37,82 +29,6 @@ export function adaptApiService(s: ApiServiceItem, index = 0): Service {
     featured: typeof s.is_featured === 'boolean' ? s.is_featured : index < 3,
   }
 }
-
-export const services: Service[] = [
-  {
-    name: 'Screen replacement',
-    category: 'Screen Repair',
-    description: 'Cracked or unresponsive display replaced with a quality panel.',
-    from: 59,
-    turnaround: '45 min',
-    featured: true,
-  },
-  {
-    name: 'Back glass replacement',
-    category: 'Screen Repair',
-    description: 'Shattered back panel removed and replaced cleanly.',
-    from: 49,
-    turnaround: '1-2 days',
-  },
-  {
-    name: 'Screen protector fitting',
-    category: 'Screen Repair',
-    description: 'Bubble-free tempered glass installed while you wait.',
-    from: 10,
-    turnaround: '10 min',
-  },
-  {
-    name: 'Battery replacement',
-    category: 'Battery',
-    description: 'New battery for phones that drain fast or shut down early.',
-    from: 39,
-    turnaround: '30 min',
-    featured: true,
-  },
-  {
-    name: 'Battery health check',
-    category: 'Battery',
-    description: 'Free diagnostic of capacity, cycles and charging behavior.',
-    from: 0,
-    turnaround: '10 min',
-  },
-  {
-    name: 'Charging port repair',
-    category: 'Charging Port',
-    description: 'Loose or dead port cleaned or replaced to restore charging.',
-    from: 35,
-    turnaround: '1 hour',
-    featured: true,
-  },
-  {
-    name: 'Port deep clean',
-    category: 'Charging Port',
-    description: 'Lint and debris removed from the port and speaker grills.',
-    from: 10,
-    turnaround: '15 min',
-  },
-  {
-    name: 'Water damage treatment',
-    category: 'Water Damage',
-    description: 'Ultrasonic cleaning and corrosion treatment of the logic board.',
-    from: 45,
-    turnaround: '1-2 days',
-  },
-  {
-    name: 'Software reinstall',
-    category: 'Software',
-    description: 'Fix boot loops, freezes and slowdowns with a clean install.',
-    from: 20,
-    turnaround: '1 hour',
-  },
-  {
-    name: 'Data transfer',
-    category: 'Software',
-    description: 'Contacts, photos and apps moved safely to your new phone.',
-    from: 15,
-    turnaround: '30 min',
-  },
-]
 
 export const faqs = [
   {

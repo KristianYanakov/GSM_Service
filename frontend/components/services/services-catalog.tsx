@@ -6,12 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ServiceCard, resolveServiceIcon } from '@/components/service-card'
 import { Notice } from '@/components/notice'
 import { getServiceCategories, getServices } from '@/lib/api/services'
-import {
-  adaptApiService,
-  serviceCategories as fallbackCategories,
-  services as fallbackServices,
-  type Service,
-} from '@/lib/services'
+import { adaptApiService, type Service } from '@/lib/services'
 
 export function ServicesCatalog() {
   const [items, setItems] = useState<Service[]>([])
@@ -31,13 +26,13 @@ export function ServicesCatalog() {
         const derivedCats = Array.from(new Set(adapted.map((s) => s.category)))
         const apiCatNames = catRes.map((c) => c.name)
         const combined = Array.from(new Set([...apiCatNames, ...derivedCats])).filter(Boolean)
-        setCategories(combined.length > 0 ? combined : fallbackCategories)
+        setCategories(combined)
       })
       .catch(() => {
         if (!active) return
-        setError('Could not load live services from server. Showing standard price list.')
-        setItems(fallbackServices)
-        setCategories(fallbackCategories)
+        setError('Could not load repair services right now. Please call us or try again shortly.')
+        setItems([])
+        setCategories([])
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -65,38 +60,40 @@ export function ServicesCatalog() {
           {error}
         </Notice>
       )}
-      <Tabs defaultValue="All" className="gap-6">
-        <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
-          <TabsList className="h-auto gap-2 rounded-none bg-transparent p-0 group-data-horizontal/tabs:h-auto">
-            {tabs.map((t) => {
-              const Icon = t === 'All' ? null : resolveServiceIcon(t)
-              return (
-                <TabsTrigger
-                  key={t}
-                  value={t}
-                  className="h-11 flex-none gap-2 rounded-full border-border bg-card px-4 text-sm font-semibold text-navy ring-1 ring-border hover:bg-secondary data-active:bg-navy data-active:text-navy-foreground data-active:ring-navy"
-                >
-                  {Icon && <Icon className="size-4" aria-hidden="true" />}
-                  {t}
-                </TabsTrigger>
-              )
-            })}
-          </TabsList>
-        </div>
-        {tabs.map((t) => (
-          <TabsContent key={t} value={t}>
-            <ul className="grid gap-4 sm:grid-cols-2 md:gap-5 lg:grid-cols-3">
-              {items
-                .filter((s) => t === 'All' || s.category === t)
-                .map((s) => (
-                  <li key={s.id ?? s.name} className="flex">
-                    <ServiceCard {...s} className="w-full" />
-                  </li>
-                ))}
-            </ul>
-          </TabsContent>
-        ))}
-      </Tabs>
+      {items.length > 0 && (
+        <Tabs defaultValue="All" className="gap-6">
+          <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+            <TabsList className="h-auto gap-2 rounded-none bg-transparent p-0 group-data-horizontal/tabs:h-auto">
+              {tabs.map((t) => {
+                const Icon = t === 'All' ? null : resolveServiceIcon(t)
+                return (
+                  <TabsTrigger
+                    key={t}
+                    value={t}
+                    className="h-11 flex-none gap-2 rounded-full border-border bg-card px-4 text-sm font-semibold text-navy ring-1 ring-border hover:bg-secondary data-active:bg-navy data-active:text-navy-foreground data-active:ring-navy"
+                  >
+                    {Icon && <Icon className="size-4" aria-hidden="true" />}
+                    {t}
+                  </TabsTrigger>
+                )
+              })}
+            </TabsList>
+          </div>
+          {tabs.map((t) => (
+            <TabsContent key={t} value={t}>
+              <ul className="grid gap-4 sm:grid-cols-2 md:gap-5 lg:grid-cols-3">
+                {items
+                  .filter((s) => t === 'All' || s.category === t)
+                  .map((s) => (
+                    <li key={s.id ?? s.name} className="flex">
+                      <ServiceCard {...s} className="w-full" />
+                    </li>
+                  ))}
+              </ul>
+            </TabsContent>
+          ))}
+        </Tabs>
+      )}
     </div>
   )
 }

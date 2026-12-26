@@ -16,7 +16,7 @@ import {
   type Filters,
 } from '@/components/store/filter-controls'
 import { getCategories, getProducts } from '@/lib/api/catalog'
-import { adaptApiProduct, products as fallbackProducts, type Product } from '@/lib/products'
+import { adaptApiProduct, type Product } from '@/lib/products'
 import { cn } from '@/lib/utils'
 
 const PAGE_SIZE = 12 // must match Django REST_FRAMEWORK.PAGE_SIZE
@@ -52,7 +52,7 @@ export function StoreCatalog({ initialCategory }: { initialCategory?: string }) 
         }
       })
       .catch(() => {
-        // Keep static fallback category options
+        // Keep default "All categories" option
       })
   }, [])
 
@@ -77,9 +77,9 @@ export function StoreCatalog({ initialCategory }: { initialCategory?: string }) 
       })
       .catch(() => {
         if (!active) return
-        setError('Failed to load products from server. Showing catalog preview.')
-        setVisibleProducts(fallbackProducts)
-        setTotalCount(fallbackProducts.length)
+        setError('Could not load products right now. Please try again in a moment.')
+        setVisibleProducts([])
+        setTotalCount(0)
       })
       .finally(() => {
         if (active) setLoading(false)

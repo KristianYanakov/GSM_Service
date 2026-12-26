@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { getProduct, type Product } from '@/lib/products'
+import type { Product } from '@/lib/products'
 
 type CartLine = { product: Product; qty: number }
 export type CartItem = { product: Product; qty: number; lineTotal: number }
@@ -29,7 +29,7 @@ type CartContextValue = {
   items: CartItem[]
   count: number
   subtotal: number
-  add: (productOrSlug: Product | string, qty?: number) => boolean
+  add: (product: Product, qty?: number) => boolean
   setQty: (slug: string, qty: number) => void
   remove: (slug: string) => void
   clear: () => void
@@ -89,9 +89,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       items,
       count: items.reduce((sum, i) => sum + i.qty, 0),
       subtotal,
-      add: (productOrSlug, qty = 1) => {
-        const product =
-          typeof productOrSlug === 'string' ? getProduct(productOrSlug) : productOrSlug
+      add: (product, qty = 1) => {
         if (!product || !product.inStock || product.stockQuantity <= 0) return false
 
         const maxAllowed = getMaxAllowedQty(product)

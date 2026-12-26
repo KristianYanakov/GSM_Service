@@ -29,18 +29,6 @@ export type CategoryTile = {
   blurb: string
 }
 
-export const categories: CategoryTile[] = [
-  { name: 'Phones', slug: 'phones', image: '/images/cat-phones.png', blurb: 'New & refurbished' },
-  { name: 'Cases', slug: 'cases', image: '/images/cat-cases.png', blurb: 'Protection & style' },
-  { name: 'Chargers', slug: 'chargers', image: '/images/cat-chargers.png', blurb: 'Fast & wireless' },
-  {
-    name: 'Accessories',
-    slug: 'accessories',
-    image: '/images/cat-accessories.png',
-    blurb: 'Audio, power & more',
-  },
-]
-
 const CATEGORY_VISUAL_FALLBACKS: Record<string, { image: string; blurb: string }> = {
   phones: { image: '/images/cat-phones.png', blurb: 'New & refurbished' },
   phone: { image: '/images/cat-phones.png', blurb: 'New & refurbished' },
@@ -132,114 +120,6 @@ export function adaptApiProduct(p: ApiProduct, index = 0): Product {
     addedAt: p.created_at || '2026-10-01',
   }
 }
-
-export const products: Product[] = [
-  {
-    id: 101,
-    slug: 'nova-x-pro-256',
-    name: 'Nova X Pro 256 GB – Midnight Black',
-    category: 'Phones',
-    categorySlug: 'phones',
-    type: 'phone',
-    price: 899,
-    inStock: true,
-    stockQuantity: 5,
-    featured: true,
-    image: '/images/p-phone-1.png',
-    gallery: ['/images/p-phone-1.png', '/images/p-phone-3.png', '/images/cat-phones.png'],
-    short:
-      'Flagship 6.7" OLED display, triple 50 MP camera and all-day battery with 65 W fast charging.',
-    description:
-      'The Nova X Pro pairs a bright 120 Hz OLED panel with a pro-grade triple camera system. It comes factory sealed with a 24-month warranty, and our team will transfer your data for free when you pick it up in store.',
-    details: [
-      { label: 'Display', value: '6.7" OLED, 120 Hz' },
-      { label: 'Storage', value: '256 GB' },
-      { label: 'Memory', value: '12 GB RAM' },
-      { label: 'Camera', value: '50 + 48 + 12 MP' },
-      { label: 'Battery', value: '5000 mAh, 65 W' },
-      { label: 'Warranty', value: '24 months' },
-    ],
-    addedAt: '2026-10-02',
-  },
-  {
-    id: 102,
-    slug: 'silicone-case-coral',
-    name: 'Soft-Touch Silicone Case – Coral',
-    category: 'Cases',
-    categorySlug: 'cases',
-    type: 'accessory',
-    price: 24.9,
-    inStock: true,
-    stockQuantity: 15,
-    featured: true,
-    image: '/images/p-case.png',
-    gallery: ['/images/p-case.png', '/images/cat-cases.png'],
-    short: 'Microfiber lining, raised camera lip and a grippy soft-touch finish.',
-    description:
-      'A slim case that keeps a natural feel while protecting from everyday drops and scratches.',
-    details: [
-      { label: 'Material', value: 'Liquid silicone' },
-      { label: 'Lining', value: 'Microfiber' },
-      { label: 'Compatibility', value: 'Nova X Pro, Aero 5G' },
-    ],
-    addedAt: '2026-10-08',
-  },
-  {
-    id: 103,
-    slug: 'gan-charger-65w',
-    name: 'GaN Fast Charger 65 W USB-C',
-    category: 'Chargers',
-    categorySlug: 'chargers',
-    type: 'accessory',
-    price: 35,
-    inStock: true,
-    stockQuantity: 12,
-    featured: true,
-    image: '/images/p-charger.png',
-    gallery: ['/images/p-charger.png', '/images/cat-chargers.png', '/images/p-cable.png'],
-    short: 'Pocket-size charger that powers phones, tablets and laptops.',
-    description:
-      'GaN technology keeps it small and cool. Foldable EU plug, works with every USB-C phone.',
-    details: [
-      { label: 'Output', value: '65 W max' },
-      { label: 'Ports', value: '1 × USB-C' },
-      { label: 'Plug', value: 'EU, foldable' },
-    ],
-    addedAt: '2026-09-30',
-  },
-  {
-    id: 104,
-    slug: 'wireless-earbuds-air',
-    name: 'Air Buds Wireless Earbuds with ANC',
-    category: 'Accessories',
-    categorySlug: 'accessories',
-    type: 'accessory',
-    price: 59,
-    inStock: true,
-    stockQuantity: 8,
-    featured: true,
-    image: '/images/p-earbuds.png',
-    gallery: ['/images/p-earbuds.png', '/images/cat-accessories.png'],
-    short: 'Active noise cancelling, 30 hours with the case.',
-    description: 'Comfortable earbuds with clear calls, ANC and a pocket-size charging case.',
-    details: [
-      { label: 'Battery', value: '6 h + 24 h case' },
-      { label: 'Bluetooth', value: '5.3' },
-    ],
-    addedAt: '2026-10-10',
-  },
-]
-
-export function getProduct(slug: string) {
-  return products.find((p) => p.slug === slug)
-}
-
-export const featuredSlugs = [
-  'nova-x-pro-256',
-  'silicone-case-coral',
-  'gan-charger-65w',
-  'wireless-earbuds-air',
-]
 
 export function categorySlug(category: string) {
   return category.toLowerCase()

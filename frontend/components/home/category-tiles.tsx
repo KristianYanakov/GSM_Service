@@ -6,10 +6,10 @@ import Link from 'next/link'
 import { ArrowUpRight } from 'lucide-react'
 import { SectionHeading } from '@/components/page-header'
 import { getCategories } from '@/lib/api/catalog'
-import { adaptApiCategory, categories as fallbackCategories, type CategoryTile } from '@/lib/products'
+import { adaptApiCategory, type CategoryTile } from '@/lib/products'
 
 export function CategoryTiles() {
-  const [tiles, setTiles] = useState<CategoryTile[]>(fallbackCategories)
+  const [tiles, setTiles] = useState<CategoryTile[]>([])
 
   useEffect(() => {
     getCategories()
@@ -19,9 +19,11 @@ export function CategoryTiles() {
         }
       })
       .catch(() => {
-        // Keep static fallback tiles
+        // Hide section if API is unreachable
       })
   }, [])
+
+  if (tiles.length === 0) return null
 
   return (
     <section className="container-page flex flex-col gap-6 py-14 md:gap-8 md:py-20">
