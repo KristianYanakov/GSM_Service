@@ -1,5 +1,6 @@
 from django.db import models
 from apps.core.models import TimeStampedModel
+from apps.core.validators import validate_image_size
 
 
 class ShopLocation(TimeStampedModel):
@@ -21,7 +22,7 @@ class ShopLocation(TimeStampedModel):
 
 
 class GalleryImage(TimeStampedModel):
-    image = models.ImageField(upload_to="gallery/")
+    image = models.ImageField(upload_to="gallery/", validators=[validate_image_size])
     caption = models.CharField(max_length=200, blank=True)
     order = models.PositiveIntegerField(default=0)
 

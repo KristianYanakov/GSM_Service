@@ -24,9 +24,12 @@ class ProductListSerializer(serializers.ModelSerializer):
         fields = ["id", "name", "slug", "category", "product_type", "price", "stock_quantity", "primary_image", "created_at"]
 
     def get_primary_image(self, obj):
-        image = obj.images.filter(is_primary=True).first() or obj.images.first()
+        # .all() uses the prefetch_related("images") cache — 0 extra DB queries
+        images = list(obj.images.all())
+        image = next((img for img in images if img.is_primary), images[0] if images else None)
+
         if image:
-            return ProductImageSerializer(image, context=self.context).data
+            return ProductImageSerializer(image).data
         return None
 
 

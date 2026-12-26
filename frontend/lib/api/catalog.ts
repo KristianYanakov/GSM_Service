@@ -40,7 +40,10 @@ export interface PaginatedProducts {
 }
 
 export const getCategories = async (): Promise<ApiCategory[]> => {
-  const data = await apiRequest<ApiCategory[] | { results: ApiCategory[] }>("/catalog/categories/");
+  const data = await apiRequest<ApiCategory[] | { results: ApiCategory[] }>(
+    "/catalog/categories/",
+    { next: { revalidate: 300 } }
+  );
   return unwrapResults(data);
 };
 
@@ -55,7 +58,9 @@ export const getProducts = async (
   });
   const query = searchParams.toString();
   const endpoint = `/catalog/products/${query ? `?${query}` : ""}`;
-  const data = await apiRequest<PaginatedProducts | ApiProduct[]>(endpoint);
+  const data = await apiRequest<PaginatedProducts | ApiProduct[]>(endpoint, {
+    next: { revalidate: 60 },
+  });
 
   if (Array.isArray(data)) {
     return { count: data.length, next: null, previous: null, results: data };
@@ -64,12 +69,15 @@ export const getProducts = async (
 };
 
 export const getProductBySlug = (slug: string): Promise<ApiProduct> =>
-  apiRequest<ApiProduct>(`/catalog/products/${slug}/`);
+  apiRequest<ApiProduct>(`/catalog/products/${slug}/`, {
+    next: { revalidate: 60 },
+  });
 
 export const getProductsByIds = async (ids: number[]): Promise<ApiProduct[]> => {
   if (ids.length === 0) return [];
   const data = await apiRequest<ApiProduct[] | { results: ApiProduct[] }>(
-    `/catalog/products/?ids=${ids.join(",")}`
+    `/catalog/products/?ids=${ids.join(",")}`,
+    { cache: "no-store" }
   );
   return unwrapResults(data);
 };
