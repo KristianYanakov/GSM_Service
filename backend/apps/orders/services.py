@@ -3,6 +3,7 @@ from django.db import transaction
 
 from apps.catalog.models import Product
 from .models import Order, OrderItem
+from .notifications import notify_new_order
 
 
 class InsufficientStockError(Exception):
@@ -43,6 +44,7 @@ def create_order(*, order_data: dict, items_data: list[dict]) -> Order:
         )
 
     order.refresh_from_db()
+    transaction.on_commit(lambda: notify_new_order(order.pk))
     return order
 
 

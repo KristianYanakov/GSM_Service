@@ -1,0 +1,19 @@
+<!doctype html>
+<html>
+  <body style="font-family: Arial, sans-serif; color: #1a1a2e; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <h2 style="margin-top: 0;">Your order is on its way, {{ order.full_name }}!</h2>
+    <p>Your parcel has been handed to Econt. Have cash or card ready when you collect it.</p>
+
+    <p><strong>Order number:</strong> #{{ order.order_number }}</p>
+    {% if order.econt_tracking_number %}
+    <p><strong>Econt tracking number:</strong> {{ order.econt_tracking_number }}</p>
+    {% endif %}
+    <p><strong>Total due on delivery:</strong> {{ order.total_price }} € (+ Econt delivery fee)</p>
+
+    <p style="margin: 24px 0;">
+      <a href="{{ order_url }}" style="display: inline-block; background: #1a1a2e; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: bold;">
+        View order status
+      </a>
+    </p>
+  </body>
+</html>

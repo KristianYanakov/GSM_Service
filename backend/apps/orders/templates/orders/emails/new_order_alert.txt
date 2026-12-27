@@ -1,0 +1,13 @@
+NEW ORDER #{{ order.pk }} ({{ order.total_price }} €)
+
+Customer: {{ order.full_name }}
+Phone: {{ order.phone }}
+Email: {{ order.email|default:"—" }}
+Econt Office: {{ order.econt_office|default:"—" }}
+Address: {{ order.shipping_address|default:"—" }}
+Notes: {{ order.notes|default:"—" }}
+
+Items:
+{% for item in items %}- {{ item.quantity }} x {{ item.product.name }} ({{ item.price_at_purchase }} €)
+{% endfor %}
+Order UUID: {{ order.order_number }}

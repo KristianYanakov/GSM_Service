@@ -1,12 +1,11 @@
 import uuid
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Sum, F
 from django.db.models.signals import pre_save, post_save, post_delete
 from django.dispatch import receiver
 from apps.core.models import TimeStampedModel
 from apps.catalog.models import Product
-
 
 class Order(TimeStampedModel):
     STATUS_CHOICES = [
@@ -147,6 +146,8 @@ def sync_stock_on_order_status_change(sender, instance, **kwargs):
     if not old_status or old_status == instance.status:
         return
 
+    instance._previous_status = old_status
+
     # 1. Активна поръчка -> Отказана ('cancelled'): връщаме бройките в склада
     if old_status != "cancelled" and instance.status == "cancelled":
         for item in instance.items.all():
@@ -161,6 +162,14 @@ def sync_stock_on_order_status_change(sender, instance, **kwargs):
                 stock_quantity=F("stock_quantity") - item.quantity
             )
 
+@receiver(post_save, sender=Order)
+def notify_on_order_shipped(sender, instance, created, **kwargs):
+    """Send shipped notification email once status transitions to 'shipped'."""
+    prev = getattr(instance, "_previous_status", None)
+    if not created and prev and prev != "shipped" and instance.status == "shipped":
+        instance._previous_status = "shipped"
+        from .notifications import notify_order_shipped
+        transaction.on_commit(lambda: notify_order_shipped(instance.pk))
 
 @receiver(pre_save, sender=OrderItem)
 def sync_stock_on_item_update(sender, instance, **kwargs):
