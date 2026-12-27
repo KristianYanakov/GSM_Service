@@ -1,8 +1,7 @@
 from decimal import Decimal
 from django.urls import reverse
 from rest_framework.test import APITestCase
-from apps.catalog.models import Category, Product
-
+from apps.catalog.models import Category, Product, ProductSpec
 
 class CatalogPaginationAndOrderingTests(APITestCase):
     def setUp(self):
@@ -131,3 +130,42 @@ class CatalogPaginationAndOrderingTests(APITestCase):
         ).json()
         self.assertEqual(res["count"], 1)
         self.assertEqual(res["results"][0]["slug"], "galaxy-s24-in")
+
+    def test_featured_filter_returns_only_featured_products(self):
+        p = Product.objects.get(slug="phone-1")
+        p.is_featured = True
+        p.save(update_fields=["is_featured"])
+
+        res = self.client.get(reverse("product-list"), {"featured": "true"}).json()
+        self.assertEqual(res["count"], 1)
+        self.assertEqual(res["results"][0]["slug"], "phone-1")
+        self.assertTrue(res["results"][0]["is_featured"])
+
+    def test_product_detail_returns_ordered_specs_condition_and_warranty(self):
+        p = Product.objects.create(
+            category=self.cat,
+            product_type="phone",
+            condition="refurbished",
+            name="iPhone 14 Pro",
+            slug="iphone-14-pro",
+            short_description="Grade A refurbished with 96% battery health.",
+            price=Decimal("649.00"),
+            warranty_months=12,
+            stock_quantity=2,
+            is_active=True,
+        )
+        ProductSpec.objects.create(product=p, label="Storage", value="256 GB", order=2)
+        ProductSpec.objects.create(product=p, label="Display", value="6.1\" OLED", order=1)
+
+        res = self.client.get(reverse("product-detail", kwargs={"slug": p.slug})).json()
+        self.assertEqual(res["condition"], "refurbished")
+        self.assertEqual(res["condition_display"], "Refurbished")
+        self.assertEqual(res["warranty_months"], 12)
+        self.assertEqual(res["short_description"], "Grade A refurbished with 96% battery health.")
+        self.assertEqual(
+            res["details"],
+            [
+                {"label": "Display", "value": "6.1\" OLED"},
+                {"label": "Storage", "value": "256 GB"},
+            ],
+        )

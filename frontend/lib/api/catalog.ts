@@ -19,16 +19,19 @@ export interface ApiProduct {
   name: string;
   slug: string;
   price: string | number;
-  short_description?: string; // Future backend field
+  short_description?: string;
   description?: string;
+  condition?: "new" | "refurbished" | "used";
+  condition_display?: string;
+  warranty_months?: number;
   stock_quantity?: number;
-  is_featured?: boolean;      // Future backend field
-  featured?: boolean;         // Future backend field
+  is_featured?: boolean;
+  featured?: boolean;
   product_type?: "phone" | "accessory";
   category?: ApiCategory | null;
   primary_image?: ApiProductImage | null;
   images?: ApiProductImage[];
-  details?: { label: string; value: string }[]; // Future backend field
+  details?: { label: string; value: string }[];
   created_at?: string;
 }
 

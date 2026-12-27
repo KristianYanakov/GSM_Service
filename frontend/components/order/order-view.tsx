@@ -69,13 +69,16 @@ export function OrderView({ id }: { id: string }) {
             return {
               qty: item.quantity,
               lineTotal: unitPrice * item.quantity,
-              product: matchedPrev?.product || {
+                product: matchedPrev?.product || {
                 id: item.id || idx,
                 slug: `item-${item.id || idx}`,
                 name: item.product_name,
                 category: 'Phones',
                 categorySlug: 'phones',
                 type: 'phone',
+                condition: 'new',
+                conditionLabel: 'New',
+                warrantyMonths: 0,
                 price: unitPrice,
                 inStock: true,
                 stockQuantity: 1,

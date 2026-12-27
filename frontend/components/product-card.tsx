@@ -63,7 +63,12 @@ export function ProductCard({
       </div>
 
       <div className="flex flex-1 flex-col gap-2 p-3 md:gap-3 md:p-4">
-        <StatusChip tone="accent">{product.category}</StatusChip>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <StatusChip tone="accent">{product.category}</StatusChip>
+          {product.condition !== 'new' && (
+            <StatusChip tone="warning">{product.conditionLabel}</StatusChip>
+          )}
+        </div>
         <h3 className="line-clamp-2 min-h-[2.75em] text-sm leading-snug font-semibold text-navy md:text-base">
           <Link
             href={href}
