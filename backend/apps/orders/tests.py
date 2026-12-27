@@ -11,6 +11,8 @@ from rest_framework.test import APITestCase
 from django.core.management import call_command
 from django.utils import timezone
 from django.core.exceptions import ValidationError
+from django.core import mail
+from django.test import override_settings
 
 from apps.orders.views import OrderCreateThrottle
 from apps.catalog.models import Category, Product
@@ -230,3 +232,71 @@ class OrderInventoryProtectionTests(APITestCase):
         order.status = "cancelled"
         with self.assertRaises(ValidationError):
             order.full_clean()
+
+    @override_settings(SHOP_NOTIFICATION_EMAILS=["owner@shop.bg"], FRONTEND_URL="https://shop.bg")
+    def test_order_creation_sends_customer_and_owner_emails(self):
+        payload = {
+            **self.base_payload,
+            "email": "ivan@example.com",
+            "items": [{"product_id": self.product.id, "quantity": 1}],
+        }
+        with self.captureOnCommitCallbacks(execute=True):
+            res = self.client.post(self.url, payload, format="json")
+
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(len(mail.outbox), 2)
+        customer_mail, owner_mail = mail.outbox
+        self.assertEqual(customer_mail.to, ["ivan@example.com"])
+        self.assertIn(f"https://shop.bg/order/{res.json()['order_number']}", customer_mail.body)
+        self.assertEqual(owner_mail.to, ["owner@shop.bg"])
+        self.assertIn("Ivan Petrov", owner_mail.body)
+
+    @override_settings(SHOP_NOTIFICATION_EMAILS=["owner@shop.bg"])
+    def test_order_without_email_sends_only_owner_alert(self):
+        payload = {
+            **self.base_payload,
+            "email": "",
+            "items": [{"product_id": self.product.id, "quantity": 1}],
+        }
+        with self.captureOnCommitCallbacks(execute=True):
+            res = self.client.post(self.url, payload, format="json")
+
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["owner@shop.bg"])
+
+    @override_settings(FRONTEND_URL="https://shop.bg")
+    def test_shipping_order_sends_shipped_email_with_tracking_number(self):
+        order = Order.objects.create(
+            full_name="Ivan Petrov",
+            phone="+359881234567",
+            email="ivan@example.com",
+            status="confirmed",
+        )
+        OrderItem.objects.create(order=order, product=self.product, quantity=1)
+        mail.outbox.clear()
+
+        with self.captureOnCommitCallbacks(execute=True):
+            order.status = "shipped"
+            order.econt_tracking_number = "108001234567"
+            order.save()
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["ivan@example.com"])
+        self.assertIn("108001234567", mail.outbox[0].body)
+
+    @override_settings(SHOP_NOTIFICATION_EMAILS=["owner@shop.bg"])
+    @patch("apps.orders.notifications.EmailMultiAlternatives.send", side_effect=RuntimeError("SMTP down"))
+    def test_email_failure_does_not_break_checkout(self, _mock_send):
+        payload = {
+            **self.base_payload,
+            "email": "ivan@example.com",
+            "items": [{"product_id": self.product.id, "quantity": 1}],
+        }
+        with self.assertLogs("apps.orders.notifications", level="ERROR") as logs:
+            with self.captureOnCommitCallbacks(execute=True):
+                res = self.client.post(self.url, payload, format="json")
+
+        self.assertEqual(res.status_code, 201)
+        self.assertTrue(Order.objects.filter(order_number=res.json()["order_number"]).exists())
+        self.assertEqual(len(logs.output), 2)

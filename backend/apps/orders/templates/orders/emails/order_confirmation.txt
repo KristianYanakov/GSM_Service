@@ -1,0 +1,15 @@
+Hi {{ order.full_name }},
+
+Thank you for your order! We received it and will call you shortly to confirm before shipping with Econt.
+
+Order number: #{{ order.order_number }}
+
+Items:
+{% for item in items %}- {{ item.quantity }} x {{ item.product.name }} — {{ item.price_at_purchase }} €
+{% endfor %}
+Total: {{ order.total_price }} € (+ Econt delivery fee, paid on delivery)
+
+Track your order status anytime:
+{{ order_url }}
+
+Payment method: Cash or card on delivery via Econt.

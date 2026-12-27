@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+  <body style="font-family: Arial, sans-serif; color: #1a1a2e; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <h2 style="margin-top: 0;">Thank you for your order, {{ order.full_name }}!</h2>
+    <p>We received your order and will call you shortly to confirm before shipping with Econt.</p>
+
+    <p><strong>Order number:</strong> #{{ order.order_number }}</p>
+
+    <table style="width: 100%; border-collapse: collapse; margin: 16px 0;">
+      <thead>
+        <tr style="border-bottom: 2px solid #e2e4eb; text-align: left;">
+          <th style="padding: 8px 0;">Item</th>
+          <th style="padding: 8px 0; text-align: center;">Qty</th>
+          <th style="padding: 8px 0; text-align: right;">Price</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr style="border-bottom: 1px solid #e2e4eb;">
+          <td style="padding: 8px 0;">{{ item.product.name }}</td>
+          <td style="padding: 8px 0; text-align: center;">{{ item.quantity }}</td>
+          <td style="padding: 8px 0; text-align: right;">{{ item.price_at_purchase }} €</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <p style="font-size: 16px;"><strong>Total: {{ order.total_price }} €</strong> <span style="color: #5c5f75;">(+ Econt delivery fee)</span></p>
+    <p style="color: #5c5f75;">Payment: Cash or card on delivery via Econt.</p>
+
+    <p style="margin: 24px 0;">
+      <a href="{{ order_url }}" style="display: inline-block; background: #e94560; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: bold;">
+        Track your order
+      </a>
+    </p>
+  </body>
+</html>

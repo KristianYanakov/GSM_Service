@@ -1,0 +1,10 @@
+Hi {{ order.full_name }},
+
+Good news — your order has been shipped with Econt!
+
+Order number: #{{ order.order_number }}
+{% if order.econt_tracking_number %}Econt tracking number: {{ order.econt_tracking_number }}
+{% endif %}Total due on delivery: {{ order.total_price }} € (+ Econt delivery fee)
+
+Track your order status:
+{{ order_url }}

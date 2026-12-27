@@ -128,6 +128,16 @@ MAILERS = {
     },
 }
 
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="GSM Service <no-reply@localhost>")
+FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000").rstrip("/")
+
+# Comma-separated staff emails notified on every new order
+SHOP_NOTIFICATION_EMAILS = env.list("SHOP_NOTIFICATION_EMAILS", default=[])
+
+# Optional: instant Telegram bot alerts on new orders (leave blank to disable)
+TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN", default="")
+TELEGRAM_CHAT_ID = env("TELEGRAM_CHAT_ID", default="")
+
 REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_CLASSES": [],  # only applied where explicitly set, not globally
     "DEFAULT_THROTTLE_RATES": {
