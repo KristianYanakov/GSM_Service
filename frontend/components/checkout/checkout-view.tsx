@@ -237,7 +237,7 @@ export function CheckoutView() {
           ref={formRef}
           onSubmit={onSubmit}
           noValidate
-          className="flex flex-col gap-6 rounded-2xl bg-card p-5 shadow-soft ring-1 ring-border/60 md:p-8"
+          className="min-w-0 flex flex-col gap-6 rounded-2xl bg-card p-5 shadow-soft ring-1 ring-border/60 md:p-8"
           aria-busy={submitting}
         >
           {submitError && (
@@ -260,7 +260,7 @@ export function CheckoutView() {
             onChange={(e) => setWebsite(e.target.value)}
           />
 
-          <fieldset className="flex flex-col gap-5">
+          <fieldset className="min-w-0 flex flex-col gap-5">
             <legend className="mb-5 text-lg font-bold text-navy">Contact details</legend>
             <div className="grid gap-5 md:grid-cols-2">
               <FormField id="name" label="Full Name" required error={errors.name}>
@@ -306,7 +306,7 @@ export function CheckoutView() {
           </fieldset>
 
           <div className="h-px bg-border" aria-hidden="true" />
-          <fieldset className="flex flex-col gap-5">
+          <fieldset className="min-w-0 flex flex-col gap-5">
             <legend className="mb-5 text-lg font-bold text-navy">Delivery</legend>
             <FormField
               id="econtOffice"
@@ -356,8 +356,9 @@ export function CheckoutView() {
               <Textarea
                 {...inputProps('notes', { optional: true })}
                 rows={4}
+                maxLength={1000}
                 placeholder="e.g. Please call before delivery"
-                className={cn(fieldInputClass, 'h-auto min-h-28 py-3')}
+                className={cn(fieldInputClass, 'h-auto min-h-28 max-h-56 py-3')}
               />
             </FormField>
           </fieldset>
