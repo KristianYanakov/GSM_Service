@@ -1,8 +1,16 @@
 from rest_framework import generics
-from rest_framework.filters import OrderingFilter
+from rest_framework.filters import OrderingFilter, SearchFilter
+from rest_framework.permissions import AllowAny
 from .models import Product, Category
 from .serializers import ProductListSerializer, ProductDetailSerializer, CategorySerializer
-from rest_framework.permissions import AllowAny
+
+
+class SafeSearchFilter(SearchFilter):
+    """Cap search terms to prevent overly broad multi-clause LIKE queries."""
+
+    def get_search_terms(self, request):
+        terms = super().get_search_terms(request)
+        return [term[:50] for term in terms[:6]]
 
 
 class CategoryListView(generics.ListAPIView):
@@ -14,7 +22,8 @@ class CategoryListView(generics.ListAPIView):
 
 class ProductListView(generics.ListAPIView):
     serializer_class = ProductListSerializer
-    filter_backends = [OrderingFilter]
+    filter_backends = [SafeSearchFilter, OrderingFilter]
+    search_fields = ["name", "description", "category__name"]
     ordering_fields = ["price", "created_at"]
     ordering = ["-created_at", "-id"]  # default: newest first
     permission_classes = [AllowAny]
@@ -43,6 +52,10 @@ class ProductListView(generics.ListAPIView):
         product_type = self.request.query_params.get("type")
         if product_type:
             queryset = queryset.filter(product_type=product_type)
+
+        in_stock = self.request.query_params.get("in_stock")
+        if in_stock and in_stock.lower() in ("true", "1", "yes"):
+            queryset = queryset.filter(stock_quantity__gt=0)
 
         return queryset
 
