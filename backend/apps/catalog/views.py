@@ -57,11 +57,15 @@ class ProductListView(generics.ListAPIView):
         if in_stock and in_stock.lower() in ("true", "1", "yes"):
             queryset = queryset.filter(stock_quantity__gt=0)
 
+        featured = self.request.query_params.get("featured")
+        if featured and featured.lower() in ("true", "1", "yes"):
+            queryset = queryset.filter(is_featured=True)
+
         return queryset
 
 
 class ProductDetailView(generics.RetrieveAPIView):
-    queryset = Product.objects.filter(is_active=True).select_related("category").prefetch_related("images")
+    queryset = Product.objects.filter(is_active=True).select_related("category").prefetch_related("images", "specs")
     serializer_class = ProductDetailSerializer
     lookup_field = "slug"
     permission_classes = [AllowAny]

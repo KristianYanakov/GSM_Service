@@ -37,7 +37,12 @@ export function ProductPurchase({ product }: { product: Product }) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
-        <StatusChip tone="accent">{product.category}</StatusChip>
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusChip tone="accent">{product.category}</StatusChip>
+          <StatusChip tone={product.condition === 'new' ? 'neutral' : 'warning'}>
+            {product.conditionLabel}
+          </StatusChip>
+        </div>
         <h1 className="text-3xl font-bold tracking-tight text-balance text-navy md:text-4xl">
           {product.name}
         </h1>
@@ -87,7 +92,14 @@ export function ProductPurchase({ product }: { product: Product }) {
       <ul className="grid grid-cols-3 gap-2 rounded-2xl bg-secondary/60 p-3 text-center sm:gap-3 sm:p-4">
         <InfoItem icon={Truck} label="Delivery with Econt" />
         <InfoItem icon={Banknote} label="Pay on delivery" />
-        <InfoItem icon={ShieldCheck} label="24-month warranty" />
+        <InfoItem
+          icon={ShieldCheck}
+          label={
+            product.warrantyMonths > 0
+              ? `${product.warrantyMonths}-month warranty`
+              : 'Tested in store'
+          }
+        />
       </ul>
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-12px_rgb(26_26_46/0.2)] backdrop-blur md:hidden">
