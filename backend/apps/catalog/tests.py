@@ -65,3 +65,69 @@ class CatalogPaginationAndOrderingTests(APITestCase):
             res = self.client.get(reverse("product-list"))
         self.assertEqual(res.status_code, 200)
         self.assertEqual(len(res.json()["results"]), 12)
+
+    def test_search_matches_name_description_and_category(self):
+        cases_cat = Category.objects.create(name="Silicone Cases", slug="silicone-cases")
+        Product.objects.create(
+            category=cases_cat,
+            product_type="accessory",
+            name="MagSafe Bumper",
+            slug="magsafe-bumper",
+            description="Protective drop-tested shell for iPhone 15 Pro",
+            price=Decimal("25.00"),
+            stock_quantity=4,
+            is_active=True,
+        )
+        url = reverse("product-list")
+
+        # Multi-word search across name + description (case-insensitive)
+        res = self.client.get(url, {"search": "iphone bumper"}).json()
+        self.assertEqual(res["count"], 1)
+        self.assertEqual(res["results"][0]["slug"], "magsafe-bumper")
+
+        # Search matching category name
+        res_cat = self.client.get(url, {"search": "silicone"}).json()
+        self.assertEqual(res_cat["count"], 1)
+
+    def test_in_stock_filter_excludes_zero_stock_products(self):
+        Product.objects.create(
+            category=self.cat,
+            product_type="phone",
+            name="Sold Out Phone",
+            slug="sold-out-phone",
+            price=Decimal("499.00"),
+            stock_quantity=0,
+            is_active=True,
+        )
+        url = reverse("product-list")
+
+        all_res = self.client.get(url).json()
+        in_stock_res = self.client.get(url, {"in_stock": "true"}).json()
+
+        self.assertEqual(all_res["count"], 16)
+        self.assertEqual(in_stock_res["count"], 15)
+
+    def test_search_and_in_stock_combine_cleanly(self):
+        Product.objects.create(
+            category=self.cat,
+            product_type="phone",
+            name="Galaxy S24 Ultra",
+            slug="galaxy-s24-out",
+            price=Decimal("999.00"),
+            stock_quantity=0,
+            is_active=True,
+        )
+        Product.objects.create(
+            category=self.cat,
+            product_type="phone",
+            name="Galaxy S24",
+            slug="galaxy-s24-in",
+            price=Decimal("799.00"),
+            stock_quantity=3,
+            is_active=True,
+        )
+        res = self.client.get(
+            reverse("product-list"), {"search": "galaxy", "in_stock": "true"}
+        ).json()
+        self.assertEqual(res["count"], 1)
+        self.assertEqual(res["results"][0]["slug"], "galaxy-s24-in")

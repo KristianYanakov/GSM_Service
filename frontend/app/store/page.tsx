@@ -10,9 +10,9 @@ export const metadata: Metadata = {
 export default async function StorePage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string }>
+  searchParams: Promise<{ category?: string; search?: string }>
 }) {
-  const { category } = await searchParams
+  const { category, search } = await searchParams
   return (
     <>
       <PageHeader
@@ -20,7 +20,11 @@ export default async function StorePage({
         description="Phones and accessories delivered with Econt. Pay with cash or card when your order arrives."
         crumbs={[{ label: 'Home', href: '/' }, { label: 'Store' }]}
       />
-      <StoreCatalog key={category ?? 'all'} initialCategory={category} />
+      <StoreCatalog
+        key={`${category ?? 'all'}-${search ?? ''}`}
+        initialCategory={category}
+        initialSearch={search}
+      />
     </>
   )
 }

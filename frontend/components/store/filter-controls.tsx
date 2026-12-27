@@ -1,5 +1,7 @@
 'use client'
 
+import { Search, X } from 'lucide-react'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -15,6 +17,7 @@ export type Filters = {
   category: string
   type: 'all' | 'phones' | 'accessories'
   sort: 'newest' | 'price-asc' | 'price-desc'
+  inStockOnly: boolean
 }
 
 export const categoryOptions = [
@@ -38,7 +41,86 @@ const typeOptions = [
 ] as const
 
 const triggerClass =
-  'h-11 data-[size=default]:h-11 w-full rounded-xl border-input bg-card px-3.5 text-[15px] font-medium text-navy md:w-56'
+  'h-11 data-[size=default]:h-11 w-full rounded-xl border-input bg-card px-3.5 text-[15px] font-medium text-navy md:w-52'
+
+export function SearchInput({
+  id,
+  value,
+  onChange,
+  onClear,
+  className,
+}: {
+  id: string
+  value: string
+  onChange: (v: string) => void
+  onClear: () => void
+  className?: string
+}) {
+  return (
+    <div className={cn('relative flex items-center', className)}>
+      <Search
+        className="pointer-events-none absolute left-3.5 size-4.5 text-muted-foreground"
+        aria-hidden="true"
+      />
+      <Input
+        id={id}
+        name="search"
+        type="search"
+        enterKeyHint="search"
+        autoCorrect="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Search phones, cases, chargers…"
+        aria-label="Search products"
+        className="h-11 w-full rounded-xl border-input bg-card pr-10 pl-10 text-base text-navy shadow-none placeholder:text-muted-foreground/70 focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15 [&::-webkit-search-cancel-button]:hidden"
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={onClear}
+          aria-label="Clear search"
+          className="absolute right-1.5 flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-navy focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <X className="size-4" aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  )
+}
+
+export function InStockCheckbox({
+  id,
+  checked,
+  onChange,
+  className,
+}: {
+  id: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+  className?: string
+}) {
+  return (
+    <label
+      htmlFor={id}
+      className={cn(
+        'inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-input bg-card px-3.5 text-[15px] font-medium text-navy transition-colors select-none hover:bg-secondary/60 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-ring/30',
+        checked && 'border-primary/40 bg-accent/50',
+        className,
+      )}
+    >
+      <input
+        id={id}
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="size-4.5 cursor-pointer rounded accent-primary outline-none"
+      />
+      <span>In stock only</span>
+    </label>
+  )
+}
 
 export function CategorySelect({
   value,
