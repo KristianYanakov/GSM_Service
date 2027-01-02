@@ -48,6 +48,7 @@ class OrderCreateSerializer(serializers.ModelSerializer):
 
     full_name = serializers.CharField(min_length=3, max_length=150)
     econt_office = serializers.CharField(required=False, allow_blank=True, max_length=200)
+    econt_office_code = serializers.CharField(required=False, allow_blank=True, max_length=20)
     shipping_address = serializers.CharField(required=False, allow_blank=True, max_length=500)
     notes = serializers.CharField(required=False, allow_blank=True, max_length=1000)
 
@@ -58,7 +59,7 @@ class OrderCreateSerializer(serializers.ModelSerializer):
         model = Order
         fields = [
             "id", "order_number", "full_name", "phone", "email",
-            "econt_office", "shipping_address",
+            "econt_office", "econt_office_code","shipping_address",
             "notes", "items", "website",
         ]
         read_only_fields = ["id", "order_number"]

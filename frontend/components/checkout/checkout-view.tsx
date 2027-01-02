@@ -22,6 +22,7 @@ import { useCart } from '@/components/cart-provider'
 import { createOrder } from '@/lib/api/orders'
 import { formatPrice } from '@/lib/site'
 import { cn } from '@/lib/utils'
+import { EcontOfficePicker } from '@/components/checkout/econt-office-picker'
 
 type FieldName = 'name' | 'phone' | 'email' | 'econtOffice' | 'address' | 'notes'
 type Errors = Partial<Record<FieldName, string>>
@@ -57,6 +58,7 @@ export function CheckoutView() {
     notes: '',
   })
   const [website, setWebsite] = useState('') // Honeypot field — stays empty for real users
+  const [econtOfficeCode, setEcontOfficeCode] = useState('')
   const [errors, setErrors] = useState<Errors>({})
   const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({})
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -143,6 +145,7 @@ export function CheckoutView() {
       phone: values.phone.trim(),
       email: values.email.trim(),
       econt_office: values.econtOffice.trim(),
+      econt_office_code: econtOfficeCode,
       shipping_address: values.address.trim(),
       notes: values.notes.trim(),
       website, // Honeypot field
@@ -328,10 +331,22 @@ export function CheckoutView() {
                 </>
               }
             >
-              <Input
-                {...inputProps('econtOffice')}
-                placeholder="Sofia – Mladost 4"
-                className={fieldInputClass}
+              <EcontOfficePicker
+                id="econtOffice"
+                value={values.econtOffice}
+                officeCode={econtOfficeCode}
+                onSelect={(label, code) => {
+                  set('econtOffice', label)
+                  setEcontOfficeCode(code)
+                }}
+                onManualChange={(val) => {
+                  set('econtOffice', val)
+                  setEcontOfficeCode('')
+                }}
+                onBlur={() => blur('econtOffice')}
+                disabled={submitting}
+                invalid={Boolean(errors.econtOffice)}
+                describedBy={errors.econtOffice ? 'econtOffice-error' : 'econtOffice-helper'}
               />
             </FormField>
             <FormField
