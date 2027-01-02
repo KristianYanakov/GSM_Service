@@ -11,6 +11,11 @@ DEBUG = False
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=[])
 ADMIN_URL = env("DJANGO_ADMIN_URL", default="admin/").strip("/") + "/"
 
+# --- Econt Shipping API (defaults to official Econt demo sandbox) ---
+ECONT_API_URL = env("ECONT_API_URL", default="https://demo.econt.com/ee/services").rstrip("/")
+ECONT_API_USER = env("ECONT_API_USER", default="iasp-dev")
+ECONT_API_PASSWORD = env("ECONT_API_PASSWORD", default="1Asp-dev")
+
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -143,6 +148,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "order_create": "100/hour",
         "order_detail": "15/hour",
+        "econt_offices": "60/minute",
     },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 12,

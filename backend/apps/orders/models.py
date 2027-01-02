@@ -33,6 +33,7 @@ class Order(TimeStampedModel):
     email = models.EmailField(blank=True)
 
     econt_office = models.CharField(max_length=200, blank=True)
+    econt_office_code = models.CharField(max_length=20, blank=True)
     shipping_address = models.TextField(blank=True)
     econt_tracking_number = models.CharField(max_length=50, blank=True)
 

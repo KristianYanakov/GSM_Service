@@ -300,3 +300,62 @@ class OrderInventoryProtectionTests(APITestCase):
         self.assertEqual(res.status_code, 201)
         self.assertTrue(Order.objects.filter(order_number=res.json()["order_number"]).exists())
         self.assertEqual(len(logs.output), 2)
+
+class EcontOfficeTests(APITestCase):
+    SAMPLE_ECONT_RESPONSE = {
+        "offices": [
+            {
+                "code": "1084",
+                "name": "София Младост 4",
+                "nameEn": "Sofia Mladost 4",
+                "isAPS": False,
+                "address": {
+                    "city": {"name": "СОФИЯ", "nameEn": "SOFIA"},
+                    "fullAddress": "гр. София, ж.к. Младост 4, бл. 412",
+                    "fullAddressEn": "Sofia, Mladost 4, bl. 412",
+                },
+            },
+            {
+                "code": "4001",
+                "name": "Пловдив Център",
+                "nameEn": "Plovdiv Center",
+                "isAPS": True,
+                "address": {
+                    "city": {"name": "ПЛОВДИВ", "nameEn": "PLOVDIV"},
+                    "fullAddress": "гр. Пловдив, ул. Главна 10",
+                    "fullAddressEn": "Plovdiv, Glavna St 10",
+                },
+            },
+        ]
+    }
+
+    def setUp(self):
+        cache.clear()
+        self.url = reverse("econt-office-list")
+
+    @patch("apps.orders.econt.urllib_request.urlopen")
+    def test_searches_offices_bilingually_and_caches_result(self, mock_urlopen):
+        import json
+        from unittest.mock import MagicMock
+
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps(self.SAMPLE_ECONT_RESPONSE).encode("utf-8")
+        mock_urlopen.return_value.__enter__.return_value = mock_resp
+
+        # 1. Latin search
+        res_en = self.client.get(self.url, {"search": "mladost"})
+        self.assertEqual(res_en.status_code, 200)
+        self.assertEqual(res_en.json()["total"], 1)
+        self.assertEqual(res_en.json()["offices"][0]["code"], "1084")
+
+        # 2. Cyrillic search — should hit cache, NOT urlopen again!
+        res_bg = self.client.get(self.url, {"search": "пловдив"})
+        self.assertEqual(res_bg.status_code, 200)
+        self.assertEqual(res_bg.json()["offices"][0]["code"], "4001")
+        self.assertTrue(res_bg.json()["offices"][0]["is_aps"])
+        self.assertEqual(mock_urlopen.call_count, 1)
+
+    @patch("apps.orders.econt.urllib_request.urlopen", side_effect=TimeoutError("timed out"))
+    def test_returns_503_when_econt_unreachable(self, _mock_urlopen):
+        res = self.client.get(self.url, {"search": "sofia"})
+        self.assertEqual(res.status_code, 503)

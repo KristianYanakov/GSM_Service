@@ -1,7 +1,7 @@
 from django.urls import path
-from .views import OrderCreateView, OrderDetailView
-
+from .views import OrderCreateView, OrderDetailView, EcontOfficeListView
 urlpatterns = [
     path("", OrderCreateView.as_view(), name="order-create"),
     path("<uuid:order_number>/", OrderDetailView.as_view(), name="order-detail"),
+    path("econt/offices/", EcontOfficeListView.as_view(), name="econt-office-list"),
 ]
